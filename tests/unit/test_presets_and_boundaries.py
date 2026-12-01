@@ -72,6 +72,10 @@ def test_core_public_exports() -> None:
     import elevator_sim
     import elevator_sim.core as core
     from elevator_sim.core import (
+        AllocationDecision,
+        AllocatorProtocol,
+        BenchmarkResult,
+        Building,
         BuildingConfig,
         BuildingSnapshot,
         CallEvent,
@@ -81,10 +85,14 @@ def test_core_public_exports() -> None:
         CallState,
         Direction,
         DoorsConfig,
+        Elevator,
         ElevatorsConfig,
         ElevatorSnapshot,
         ElevatorState,
+        InvalidStopQueueOverrideWarning,
         SimulationConfig,
+        SimulationEngine,
+        SimulationRecorder,
         SimulationSettings,
         StopEvent,
         TrafficConfig,
@@ -93,6 +101,10 @@ def test_core_public_exports() -> None:
     )
 
     expected_core_exports = {
+        "AllocationDecision",
+        "AllocatorProtocol",
+        "BenchmarkResult",
+        "Building",
         "BuildingConfig",
         "BuildingSnapshot",
         "CallEvent",
@@ -102,10 +114,14 @@ def test_core_public_exports() -> None:
         "CallState",
         "Direction",
         "DoorsConfig",
+        "Elevator",
         "ElevatorsConfig",
         "ElevatorSnapshot",
         "ElevatorState",
+        "InvalidStopQueueOverrideWarning",
         "SimulationConfig",
+        "SimulationEngine",
+        "SimulationRecorder",
         "SimulationSettings",
         "StopEvent",
         "TrafficConfig",
@@ -118,6 +134,10 @@ def test_core_public_exports() -> None:
     assert all(
         obj is not None
         for obj in (
+            AllocationDecision,
+            AllocatorProtocol,
+            BenchmarkResult,
+            Building,
             BuildingConfig,
             BuildingSnapshot,
             CallEvent,
@@ -127,10 +147,14 @@ def test_core_public_exports() -> None:
             CallState,
             Direction,
             DoorsConfig,
+            Elevator,
             ElevatorsConfig,
             ElevatorSnapshot,
             ElevatorState,
+            InvalidStopQueueOverrideWarning,
             SimulationConfig,
+            SimulationEngine,
+            SimulationRecorder,
             SimulationSettings,
             StopEvent,
             TrafficConfig,
