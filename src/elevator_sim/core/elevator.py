@@ -1,4 +1,4 @@
-"""Elevator physical cabin, trapezoidal kinematics, and 3-leg directional LOOK routing."""
+"""Elevator physical cabin, kinematics, 3-leg LOOK routing, and dynamic door physics."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ from collections.abc import Sequence
 from elevator_sim.core.config import BuildingConfig, DoorsConfig, ElevatorsConfig
 from elevator_sim.core.models import (
     CallEvent,
+    CallEventType,
     CallRequest,
+    CallState,
     Direction,
     ElevatorSnapshot,
     ElevatorState,
@@ -16,6 +18,7 @@ from elevator_sim.core.models import (
 
 _POSITION_EPS_M = 0.01
 _BRAKING_EPS_M = 0.02
+_TIMER_EPS_S = 1e-9
 
 
 def _compress_consecutive(floors: Sequence[int]) -> list[int]:
@@ -28,7 +31,7 @@ def _compress_consecutive(floors: Sequence[int]) -> list[int]:
 
 
 class Elevator:
-    """Represents a single physical elevator car with continuous kinematics and LOOK queue."""
+    """Represents a single physical elevator car with kinematics and dynamic door physics."""
 
     def __init__(
         self,
@@ -60,6 +63,16 @@ class Elevator:
         self.total_stops: int = 0
         self.total_door_reopens: int = 0
         self.capacity_overflow_count: int = 0
+
+        # Per-stop door-cycle state
+        self._stop_departure_dir: Direction = Direction.IDLE
+        self._stop_boarded_pax: int = 0
+        self._stop_alighted_pax: int = 0
+        self._stop_dwell_accum_s: float = 0.0
+        self._current_close_duration_s: float = 0.0
+        self._is_reopen_cycle: bool = False
+        self._deferred_ids: set[int] = set()
+        self._has_custom_stop_override: bool = False
 
     def nearest_floor(self) -> int:
         """Return the closest valid floor index to current vertical position_m."""
@@ -109,13 +122,18 @@ class Elevator:
     def set_stop_queue(self, new_queue: Sequence[int]) -> None:
         """Replace stop_queue, compressing consecutive duplicate floors."""
         self.stop_queue = _compress_consecutive(new_queue)
+        self._has_custom_stop_override = True
 
     def assign_call(self, request: CallRequest, use_default_look: bool = True) -> None:
         """Assign a waiting Destination Dispatch call to this elevator."""
+        request.assigned_elevator_id = self.id
+        if request.state is CallState.PENDING:
+            request.state = CallState.WAITING
         if request not in self.assigned_waiting:
             self.assigned_waiting.append(request)
 
         if use_default_look:
+            self._has_custom_stop_override = False
             self.rebuild_default_look_queue()
 
         if self.state is ElevatorState.IDLE and self.stop_queue:
@@ -130,7 +148,6 @@ class Elevator:
             self.rebuild_default_look_queue()
             return
 
-        # Standalone routing fallback when called directly without CallRequest obligations.
         req_dir = Direction.UP if target > src else Direction.DOWN
         sweep_dir = self._active_sweep_direction(default_target=src)
         leg1: list[int] = list(self.stop_queue)
@@ -147,7 +164,7 @@ class Elevator:
         ordered = self._sort_legs(sweep_dir, leg1, leg2, leg3)
         self.stop_queue = _compress_consecutive(ordered)
 
-    def rebuild_default_look_queue(self) -> None:
+    def rebuild_default_look_queue(self, *, defer_current_floor: bool = False) -> None:
         """Rebuild stop_queue cleanly from active onboard & waiting obligations in 3 LOOK legs."""
         if not self.onboard and not self.assigned_waiting:
             self.stop_queue = []
@@ -159,7 +176,11 @@ class Elevator:
         leg3: list[int] = []
 
         cur_floor = self.nearest_floor()
-        at_door_stop = self.state in {ElevatorState.DOORS_OPENING, ElevatorState.BOARDING}
+        at_door_stop = self.state in {
+            ElevatorState.DOORS_OPENING,
+            ElevatorState.BOARDING,
+            ElevatorState.DOORS_CLOSING,
+        }
 
         for req in self.onboard:
             if self._is_in_current_sweep(req.target, sweep_dir, allow_current=False):
@@ -168,6 +189,13 @@ class Elevator:
                 leg2.append(req.target)
 
         for req in self.assigned_waiting:
+            if req.id in self._deferred_ids or (defer_current_floor and req.src == cur_floor):
+                if req.direction == sweep_dir:
+                    leg3.extend([req.src, req.target])
+                else:
+                    leg2.extend([req.src, req.target])
+                continue
+
             at_same_door_floor = at_door_stop and req.src == cur_floor
             reachable_in_leg1 = at_same_door_floor or self._is_in_current_sweep(
                 req.src, sweep_dir, allow_current=True
@@ -190,6 +218,9 @@ class Elevator:
             return Direction.UP
         if self.velocity_mps < 0.0:
             return Direction.DOWN
+        if self.state in {ElevatorState.DOORS_OPENING, ElevatorState.BOARDING}:
+            if self._stop_departure_dir != Direction.IDLE:
+                return self._stop_departure_dir
         if self.direction != Direction.IDLE:
             return self.direction
 
@@ -247,7 +278,7 @@ class Elevator:
         current_time: float,
         doors_cfg: DoorsConfig,
     ) -> list[StopEvent | CallEvent]:
-        """Advance elevator physics by ``dt`` seconds."""
+        """Advance elevator kinematics and dynamic door physics by ``dt`` seconds."""
         if self.state is ElevatorState.IDLE:
             if not self.stop_queue:
                 self.direction = Direction.IDLE
@@ -266,6 +297,15 @@ class Elevator:
         }:
             self._step_motion(dt, doors_cfg)
             return []
+
+        if self.state is ElevatorState.DOORS_OPENING:
+            return self._step_doors_opening(dt, current_time, doors_cfg)
+
+        if self.state is ElevatorState.BOARDING:
+            return self._step_boarding(dt, current_time, doors_cfg)
+
+        if self.state is ElevatorState.DOORS_CLOSING:
+            return self._step_doors_closing(dt, current_time, doors_cfg)
 
         return []
 
@@ -292,7 +332,6 @@ class Elevator:
         prev_pos = self.position_m
         prev_v = self.velocity_mps
 
-        # Moving opposite to the current target: brake to zero first.
         if prev_v * sign < -1e-9:
             self.state = ElevatorState.DECELERATING
             speed_after = max(0.0, abs(prev_v) - a_max * dt)
@@ -303,7 +342,6 @@ class Elevator:
             return
 
         d_stop = self.braking_distance_m()
-        # Look one tick ahead if accelerating so we never enter a tick past braking point.
         v_accel = min(v_max, abs(prev_v) + a_max * dt)
         dist_after_accel = dist_m - 0.5 * (abs(prev_v) + v_accel) * dt
         d_stop_after_accel = (v_accel * v_accel) / (2.0 * a_max)
@@ -363,8 +401,289 @@ class Elevator:
         self.total_stops += 1
         self.door_reopen_count_this_stop = 0
         self.door_obstructed = False
+        self._stop_departure_dir = Direction.IDLE
+        self._stop_boarded_pax = 0
+        self._stop_alighted_pax = 0
+        self._stop_dwell_accum_s = 0.0
+        self._is_reopen_cycle = False
+        self._deferred_ids.clear()
         self.door_timer_s = doors_cfg.open_time_s
         self.state = ElevatorState.DOORS_OPENING
+
+    def _step_doors_opening(
+        self,
+        dt: float,
+        current_time: float,
+        doors_cfg: DoorsConfig,
+    ) -> list[StopEvent | CallEvent]:
+        """Open doors continuously and transition into BOARDING."""
+        self.door_timer_s -= dt
+        self.door_open_ratio = min(
+            1.0, max(0.0, 1.0 - (self.door_timer_s / doors_cfg.open_time_s))
+        )
+        if self.door_timer_s > _TIMER_EPS_S:
+            return []
+
+        self.door_timer_s = 0.0
+        self.door_open_ratio = 1.0
+        self.state = ElevatorState.BOARDING
+        return self._enter_boarding(round(current_time + dt, 9), doors_cfg)
+
+    def _enter_boarding(
+        self,
+        event_time: float,
+        doors_cfg: DoorsConfig,
+    ) -> list[StopEvent | CallEvent]:
+        """Alight arriving passengers, board eligible waiting calls, and set dwell timer."""
+        cur_floor = self.nearest_floor()
+        events: list[StopEvent | CallEvent] = []
+        n_alighted_pax = 0
+        n_boarded_pax = 0
+
+        remaining_onboard: list[CallRequest] = []
+        for req in self.onboard:
+            if req.target == cur_floor:
+                req.dropoff_time = event_time
+                req.state = CallState.COMPLETED
+                n_alighted_pax += req.passenger_count
+                events.append(
+                    CallEvent(
+                        event_type=CallEventType.ALIGHT,
+                        time_s=event_time,
+                        request_id=req.id,
+                        elevator_id=self.id,
+                        src=req.src,
+                        target=req.target,
+                        passenger_count=req.passenger_count,
+                    )
+                )
+            else:
+                remaining_onboard.append(req)
+        self.onboard = remaining_onboard
+
+        self._stop_departure_dir = self._resolve_departure_direction(cur_floor)
+        events.extend(self._board_eligible_at_floor(cur_floor, event_time))
+        n_boarded_pax = sum(
+            ev.passenger_count
+            for ev in events
+            if isinstance(ev, CallEvent) and ev.event_type is CallEventType.BOARD
+        )
+
+        self._stop_alighted_pax += n_alighted_pax
+        self._stop_boarded_pax += n_boarded_pax
+
+        if not self._is_reopen_cycle:
+            self.door_timer_s = max(
+                doors_cfg.min_dwell_s,
+                n_alighted_pax * doors_cfg.alighting_time_per_person_s
+                + n_boarded_pax * doors_cfg.boarding_time_per_person_s,
+            )
+        else:
+            self.door_timer_s = n_boarded_pax * doors_cfg.boarding_time_per_person_s
+
+        if not self._has_custom_stop_override:
+            self.rebuild_default_look_queue()
+        return events
+
+    def _step_boarding(
+        self,
+        dt: float,
+        current_time: float,
+        doors_cfg: DoorsConfig,
+    ) -> list[StopEvent | CallEvent]:
+        """Handle late-arrival boarding dwell extension and transition to DOORS_CLOSING."""
+        cur_floor = self.nearest_floor()
+        events: list[StopEvent | CallEvent] = []
+
+        late_events = self._board_eligible_at_floor(cur_floor, current_time)
+        if late_events:
+            events.extend(late_events)
+            added_pax = sum(ev.passenger_count for ev in late_events)
+            self._stop_boarded_pax += added_pax
+            self.door_timer_s += added_pax * doors_cfg.boarding_time_per_person_s
+            if not self._has_custom_stop_override:
+                self.rebuild_default_look_queue()
+
+        self.door_timer_s -= dt
+        self._stop_dwell_accum_s += dt
+        if self.door_timer_s > _TIMER_EPS_S:
+            return events
+
+        self._current_close_duration_s = (
+            doors_cfg.close_time_s + self._stop_boarded_pax * doors_cfg.close_extra_per_person_s
+        )
+        self.door_timer_s = self._current_close_duration_s
+        self.door_obstructed = False
+        self.state = ElevatorState.DOORS_CLOSING
+        return events
+
+    def _step_doors_closing(
+        self,
+        dt: float,
+        current_time: float,
+        doors_cfg: DoorsConfig,
+    ) -> list[StopEvent | CallEvent]:
+        """Close doors with crowd scaling and late-arrival obstruction re-opening."""
+        cur_floor = self.nearest_floor()
+        candidates = self._eligible_waiting_candidates(cur_floor)
+        fittable = [req for req in candidates if self.can_fit(req)]
+
+        if fittable:
+            if self.door_reopen_count_this_stop < doors_cfg.max_door_reopens:
+                self.door_obstructed = True
+                self.door_reopen_count_this_stop += 1
+                self.total_door_reopens += 1
+                self._is_reopen_cycle = True
+                self.door_timer_s = max(
+                    0.0, (1.0 - self.door_open_ratio) * doors_cfg.open_time_s
+                )
+                self.state = ElevatorState.DOORS_OPENING
+                return []
+            for req in fittable:
+                self._deferred_ids.add(req.id)
+
+        self.door_timer_s -= dt
+        self.door_open_ratio = max(
+            0.0, self.door_timer_s / max(self._current_close_duration_s, 1e-9)
+        )
+        if self.door_timer_s > _TIMER_EPS_S:
+            return []
+
+        self.door_open_ratio = 0.0
+        self.door_timer_s = 0.0
+        stop_event = StopEvent(
+            time_s=round(current_time + dt, 9),
+            elevator_id=self.id,
+            stop_floor=cur_floor,
+            boarded=self._stop_boarded_pax,
+            alighted=self._stop_alighted_pax,
+            dwell_s=round(self._stop_dwell_accum_s, 9),
+        )
+
+        # Ensure deferred/unboarded requests at cur_floor trigger a return visit after departure.
+        if self._has_custom_stop_override:
+            if any(req.src == cur_floor for req in self.assigned_waiting):
+                if cur_floor not in self.stop_queue:
+                    self.stop_queue.append(cur_floor)
+                for req in self.assigned_waiting:
+                    if req.src == cur_floor and req.target not in self.stop_queue:
+                        self.stop_queue.append(req.target)
+        else:
+            self.rebuild_default_look_queue(defer_current_floor=True)
+
+        self._deferred_ids.clear()
+        self.door_reopen_count_this_stop = 0
+        self.door_obstructed = False
+        self._is_reopen_cycle = False
+
+        if self.stop_queue:
+            next_y = self.building_cfg.floor_to_meters(self.stop_queue[0])
+            self.direction = Direction.UP if next_y > self.position_m else Direction.DOWN
+            self.state = ElevatorState.ACCELERATING
+        else:
+            self._has_custom_stop_override = False
+            self.direction = Direction.IDLE
+            self.state = ElevatorState.IDLE
+
+        return [stop_event]
+
+    def _resolve_departure_direction(self, cur_floor: int) -> Direction:
+        """Determine travel direction after this stop for directional boarding eligibility."""
+        if self._stop_departure_dir != Direction.IDLE:
+            return self._stop_departure_dir
+
+        # If onboard passengers remain, follow the active sweep / stop_queue direction.
+        if self.onboard:
+            if self.stop_queue and self.stop_queue[0] != cur_floor:
+                return Direction.UP if self.stop_queue[0] > cur_floor else Direction.DOWN
+            ahead = [
+                req
+                for req in self.onboard
+                if (
+                    req.target > cur_floor
+                    if self.direction == Direction.UP
+                    else req.target < cur_floor
+                )
+            ]
+            if ahead:
+                return self.direction
+            first_onboard = self.onboard[0]
+            return Direction.UP if first_onboard.target > cur_floor else Direction.DOWN
+
+        # If stop_queue dictates an outgoing leg with matching waiting calls, preserve it.
+        if self.stop_queue and self.stop_queue[0] != cur_floor:
+            next_dir = Direction.UP if self.stop_queue[0] > cur_floor else Direction.DOWN
+            if any(
+                req.src == cur_floor
+                and req.id not in self._deferred_ids
+                and req.direction == next_dir
+                for req in self.assigned_waiting
+            ):
+                return next_dir
+
+        at_floor = sorted(
+            (
+                req
+                for req in self.assigned_waiting
+                if req.src == cur_floor and req.id not in self._deferred_ids
+            ),
+            key=lambda r: (r.call_time, r.id),
+        )
+        if at_floor:
+            return at_floor[0].direction
+
+        if self.stop_queue and self.stop_queue[0] != cur_floor:
+            return Direction.UP if self.stop_queue[0] > cur_floor else Direction.DOWN
+
+        return Direction.IDLE
+
+    def _eligible_waiting_candidates(self, cur_floor: int) -> list[CallRequest]:
+        """Return FIFO-sorted waiting requests at cur_floor matching departure direction."""
+        at_floor = sorted(
+            (
+                req
+                for req in self.assigned_waiting
+                if req.src == cur_floor and req.id not in self._deferred_ids
+            ),
+            key=lambda r: (r.call_time, r.id),
+        )
+        if self._stop_departure_dir == Direction.IDLE:
+            if not at_floor:
+                return []
+            locked_dir = at_floor[0].direction
+            return [req for req in at_floor if req.direction == locked_dir]
+        return [req for req in at_floor if req.direction == self._stop_departure_dir]
+
+    def _board_eligible_at_floor(
+        self,
+        cur_floor: int,
+        event_time: float,
+    ) -> list[CallEvent]:
+        """Board eligible waiting requests FIFO while respecting passenger and weight limits."""
+        events: list[CallEvent] = []
+        for req in self._eligible_waiting_candidates(cur_floor):
+            if self.can_fit(req):
+                if self._stop_departure_dir == Direction.IDLE:
+                    self._stop_departure_dir = req.direction
+                self.assigned_waiting.remove(req)
+                self.onboard.append(req)
+                req.pickup_time = event_time
+                req.state = CallState.ONBOARD
+                events.append(
+                    CallEvent(
+                        event_type=CallEventType.BOARD,
+                        time_s=event_time,
+                        request_id=req.id,
+                        elevator_id=self.id,
+                        src=req.src,
+                        target=req.target,
+                        passenger_count=req.passenger_count,
+                    )
+                )
+            elif req.id not in self._deferred_ids:
+                self._deferred_ids.add(req.id)
+                self.capacity_overflow_count += 1
+        return events
 
     def to_snapshot(self) -> ElevatorSnapshot:
         """Create a deeply frozen ElevatorSnapshot of current state."""
