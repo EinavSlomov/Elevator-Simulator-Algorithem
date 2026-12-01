@@ -79,6 +79,8 @@ def _require_finite_number(
 
 def _freeze_value(value: Any) -> Any:
     """Recursively freeze nested mappings, sequences, sets, and bytearrays."""
+    if isinstance(value, MappingProxyType):
+        return value
     if isinstance(value, Mapping):
         return MappingProxyType({k: _freeze_value(v) for k, v in value.items()})
     if isinstance(value, list | tuple):
