@@ -39,11 +39,13 @@ class Elevator:
         initial_floor: int,
         elevators_cfg: ElevatorsConfig,
         building_cfg: BuildingConfig,
+        doors_cfg: DoorsConfig | None = None,
     ) -> None:
         self.id: int = elevator_id
         self.initial_floor: int = initial_floor
         self.elevators_cfg: ElevatorsConfig = elevators_cfg
         self.building_cfg: BuildingConfig = building_cfg
+        self.doors_cfg: DoorsConfig | None = doors_cfg
 
         self.position_m: float = building_cfg.floor_to_meters(initial_floor)
         self.velocity_mps: float = 0.0
@@ -73,6 +75,7 @@ class Elevator:
         self._is_reopen_cycle: bool = False
         self._deferred_ids: set[int] = set()
         self._has_custom_stop_override: bool = False
+        self._standalone_calls: list[tuple[int, int]] = []
 
     def nearest_floor(self) -> int:
         """Return the closest valid floor index to current vertical position_m."""
@@ -100,6 +103,13 @@ class Elevator:
             return True
         travel_sign = 1.0 if self.velocity_mps > 0.0 else -1.0
         signed_ahead_m = (target_m - self.position_m) * travel_sign
+        if (
+            self.state is ElevatorState.DECELERATING
+            and self.stop_queue
+            and floor == self.stop_queue[0]
+            and signed_ahead_m >= -_POSITION_EPS_M
+        ):
+            return True
         return signed_ahead_m >= self.braking_distance_m() - _BRAKING_EPS_M
 
     def current_passenger_count(self) -> int:
@@ -122,6 +132,7 @@ class Elevator:
     def set_stop_queue(self, new_queue: Sequence[int]) -> None:
         """Replace stop_queue, compressing consecutive duplicate floors."""
         self.stop_queue = _compress_consecutive(new_queue)
+        self._standalone_calls.clear()
         self._has_custom_stop_override = True
 
     def assign_call(self, request: CallRequest, use_default_look: bool = True) -> None:
@@ -141,32 +152,26 @@ class Elevator:
             if abs(next_y - self.position_m) > _POSITION_EPS_M:
                 self.direction = Direction.UP if next_y > self.position_m else Direction.DOWN
                 self.state = ElevatorState.ACCELERATING
+            elif self.doors_cfg is not None:
+                self._arrive_at_stop(next_y, self.doors_cfg)
 
     def insert_call_default_look(self, src: int, target: int) -> None:
-        """Rebuild or insert (src, target) using 3-leg directional LOOK routing."""
-        if self.onboard or self.assigned_waiting:
-            self.rebuild_default_look_queue()
-            return
+        """Validate and insert (src, target) using 3-leg directional LOOK routing."""
+        if not (self.building_cfg.min_floor <= src <= self.building_cfg.max_floor):
+            raise ValueError(f"src ({src}) is outside building range")
+        if not (self.building_cfg.min_floor <= target <= self.building_cfg.max_floor):
+            raise ValueError(f"target ({target}) is outside building range")
+        if src == target:
+            raise ValueError(f"src and target must differ (both {src})")
 
-        req_dir = Direction.UP if target > src else Direction.DOWN
-        sweep_dir = self._active_sweep_direction(default_target=src)
-        leg1: list[int] = list(self.stop_queue)
-        leg2: list[int] = []
-        leg3: list[int] = []
-
-        if req_dir == sweep_dir and self.can_stop_at_floor(src):
-            leg1.extend([src, target])
-        elif req_dir != sweep_dir:
-            leg2.extend([src, target])
-        else:
-            leg3.extend([src, target])
-
-        ordered = self._sort_legs(sweep_dir, leg1, leg2, leg3)
-        self.stop_queue = _compress_consecutive(ordered)
+        call = (src, target)
+        if call not in self._standalone_calls:
+            self._standalone_calls.append(call)
+        self.rebuild_default_look_queue()
 
     def rebuild_default_look_queue(self, *, defer_current_floor: bool = False) -> None:
         """Rebuild stop_queue cleanly from active onboard & waiting obligations in 3 LOOK legs."""
-        if not self.onboard and not self.assigned_waiting:
+        if not self.onboard and not self.assigned_waiting and not self._standalone_calls:
             self.stop_queue = []
             return
 
@@ -209,6 +214,21 @@ class Elevator:
             else:
                 leg3.extend([req.src, req.target])
 
+        for src, target in self._standalone_calls:
+            call_dir = Direction.UP if target > src else Direction.DOWN
+            at_same_door_floor = at_door_stop and src == cur_floor
+            reachable_in_leg1 = at_same_door_floor or self._is_in_current_sweep(
+                src, sweep_dir, allow_current=True
+            )
+            if call_dir == sweep_dir and reachable_in_leg1:
+                if not at_same_door_floor:
+                    leg1.append(src)
+                leg1.append(target)
+            elif call_dir != sweep_dir:
+                leg2.extend([src, target])
+            else:
+                leg3.extend([src, target])
+
         ordered = self._sort_legs(sweep_dir, leg1, leg2, leg3)
         self.stop_queue = _compress_consecutive(ordered)
 
@@ -218,7 +238,11 @@ class Elevator:
             return Direction.UP
         if self.velocity_mps < 0.0:
             return Direction.DOWN
-        if self.state in {ElevatorState.DOORS_OPENING, ElevatorState.BOARDING}:
+        if self.state in {
+            ElevatorState.DOORS_OPENING,
+            ElevatorState.BOARDING,
+            ElevatorState.DOORS_CLOSING,
+        }:
             if self._stop_departure_dir != Direction.IDLE:
                 return self._stop_departure_dir
         if self.direction != Direction.IDLE:
@@ -240,6 +264,12 @@ class Elevator:
             if abs(ref_m - self.position_m) > _POSITION_EPS_M:
                 return Direction.UP if ref_m > self.position_m else Direction.DOWN
             return first.direction
+        if self._standalone_calls:
+            src, target = self._standalone_calls[0]
+            ref_m = self.building_cfg.floor_to_meters(src)
+            if abs(ref_m - self.position_m) > _POSITION_EPS_M:
+                return Direction.UP if ref_m > self.position_m else Direction.DOWN
+            return Direction.UP if target > src else Direction.DOWN
         return Direction.UP
 
     def _is_in_current_sweep(
@@ -286,9 +316,9 @@ class Elevator:
             target_m = self.building_cfg.floor_to_meters(self.stop_queue[0])
             if abs(target_m - self.position_m) <= _POSITION_EPS_M:
                 self._arrive_at_stop(target_m, doors_cfg)
-                return []
-            self.direction = Direction.UP if target_m > self.position_m else Direction.DOWN
-            self.state = ElevatorState.ACCELERATING
+            else:
+                self.direction = Direction.UP if target_m > self.position_m else Direction.DOWN
+                self.state = ElevatorState.ACCELERATING
 
         if self.state in {
             ElevatorState.ACCELERATING,
@@ -463,6 +493,8 @@ class Elevator:
 
         self._stop_departure_dir = self._resolve_departure_direction(cur_floor)
         events.extend(self._board_eligible_at_floor(cur_floor, event_time))
+        if self._stop_departure_dir != Direction.IDLE:
+            self.direction = self._stop_departure_dir
         n_boarded_pax = sum(
             ev.passenger_count
             for ev in events
@@ -481,6 +513,7 @@ class Elevator:
         else:
             self.door_timer_s = n_boarded_pax * doors_cfg.boarding_time_per_person_s
 
+        self._ensure_override_targets_preserved()
         if not self._has_custom_stop_override:
             self.rebuild_default_look_queue()
         return events
@@ -495,12 +528,17 @@ class Elevator:
         cur_floor = self.nearest_floor()
         events: list[StopEvent | CallEvent] = []
 
+        deferred_before = len(self._deferred_ids)
         late_events = self._board_eligible_at_floor(cur_floor, current_time)
         if late_events:
             events.extend(late_events)
+            if self._stop_departure_dir != Direction.IDLE:
+                self.direction = self._stop_departure_dir
             added_pax = sum(ev.passenger_count for ev in late_events)
             self._stop_boarded_pax += added_pax
             self.door_timer_s += added_pax * doors_cfg.boarding_time_per_person_s
+        if late_events or len(self._deferred_ids) > deferred_before:
+            self._ensure_override_targets_preserved()
             if not self._has_custom_stop_override:
                 self.rebuild_default_look_queue()
 
@@ -527,6 +565,7 @@ class Elevator:
         cur_floor = self.nearest_floor()
         candidates = self._eligible_waiting_candidates(cur_floor)
         fittable = [req for req in candidates if self.can_fit(req)]
+        deferred_before = len(self._deferred_ids)
 
         if fittable:
             if self.door_reopen_count_this_stop < doors_cfg.max_door_reopens:
@@ -541,6 +580,14 @@ class Elevator:
                 return []
             for req in fittable:
                 self._deferred_ids.add(req.id)
+
+        for req in candidates:
+            if not self.can_fit(req) and req.id not in self._deferred_ids:
+                self._deferred_ids.add(req.id)
+                self.capacity_overflow_count += 1
+
+        if len(self._deferred_ids) > deferred_before and not self._has_custom_stop_override:
+            self.rebuild_default_look_queue()
 
         self.door_timer_s -= dt
         self.door_open_ratio = max(
@@ -560,14 +607,15 @@ class Elevator:
             dwell_s=round(self._stop_dwell_accum_s, 9),
         )
 
-        # Ensure deferred/unboarded requests at cur_floor trigger a return visit after departure.
+        # Ensure remaining waiting calls stay directionally serviceable; else revert to LOOK.
         if self._has_custom_stop_override:
-            if any(req.src == cur_floor for req in self.assigned_waiting):
-                if cur_floor not in self.stop_queue:
-                    self.stop_queue.append(cur_floor)
-                for req in self.assigned_waiting:
-                    if req.src == cur_floor and req.target not in self.stop_queue:
-                        self.stop_queue.append(req.target)
+            valid_override = all(
+                self._has_directional_pair(self.stop_queue, req)
+                for req in self.assigned_waiting
+            )
+            if not valid_override:
+                self._has_custom_stop_override = False
+                self.rebuild_default_look_queue(defer_current_floor=True)
         else:
             self.rebuild_default_look_queue(defer_current_floor=True)
 
@@ -576,10 +624,21 @@ class Elevator:
         self.door_obstructed = False
         self._is_reopen_cycle = False
 
+        if (
+            self.stop_queue
+            and self.stop_queue[0] == cur_floor
+            and not any(req.src == cur_floor for req in self.assigned_waiting)
+            and not any(req.target == cur_floor for req in self.onboard)
+        ):
+            self.stop_queue.pop(0)
+
         if self.stop_queue:
             next_y = self.building_cfg.floor_to_meters(self.stop_queue[0])
-            self.direction = Direction.UP if next_y > self.position_m else Direction.DOWN
-            self.state = ElevatorState.ACCELERATING
+            if abs(next_y - self.position_m) <= _POSITION_EPS_M:
+                self._arrive_at_stop(next_y, doors_cfg)
+            else:
+                self.direction = Direction.UP if next_y > self.position_m else Direction.DOWN
+                self.state = ElevatorState.ACCELERATING
         else:
             self._has_custom_stop_override = False
             self.direction = Direction.IDLE
@@ -587,15 +646,33 @@ class Elevator:
 
         return [stop_event]
 
+    @staticmethod
+    def _has_directional_pair(queue: Sequence[int], req: CallRequest) -> bool:
+        """Return True if queue visits src departing in req.direction before target."""
+        want_up = req.direction == Direction.UP
+        for idx in range(len(queue) - 1):
+            if queue[idx] == req.src and (queue[idx + 1] > req.src) == want_up:
+                if req.target in queue[idx + 1 :]:
+                    return True
+        return False
+
+    def _ensure_override_targets_preserved(self) -> None:
+        """Revert a custom stop override to LOOK if any onboard rider lacks their target stop."""
+        if not self._has_custom_stop_override:
+            return
+        if any(req.target not in self.stop_queue for req in self.onboard):
+            self._has_custom_stop_override = False
+            self.rebuild_default_look_queue()
+
     def _resolve_departure_direction(self, cur_floor: int) -> Direction:
         """Determine travel direction after this stop for directional boarding eligibility."""
         if self._stop_departure_dir != Direction.IDLE:
             return self._stop_departure_dir
 
-        # If onboard passengers remain, follow the active sweep / stop_queue direction.
+        if self.stop_queue and self.stop_queue[0] != cur_floor:
+            return Direction.UP if self.stop_queue[0] > cur_floor else Direction.DOWN
+
         if self.onboard:
-            if self.stop_queue and self.stop_queue[0] != cur_floor:
-                return Direction.UP if self.stop_queue[0] > cur_floor else Direction.DOWN
             ahead = [
                 req
                 for req in self.onboard
@@ -610,17 +687,6 @@ class Elevator:
             first_onboard = self.onboard[0]
             return Direction.UP if first_onboard.target > cur_floor else Direction.DOWN
 
-        # If stop_queue dictates an outgoing leg with matching waiting calls, preserve it.
-        if self.stop_queue and self.stop_queue[0] != cur_floor:
-            next_dir = Direction.UP if self.stop_queue[0] > cur_floor else Direction.DOWN
-            if any(
-                req.src == cur_floor
-                and req.id not in self._deferred_ids
-                and req.direction == next_dir
-                for req in self.assigned_waiting
-            ):
-                return next_dir
-
         at_floor = sorted(
             (
                 req
@@ -631,9 +697,6 @@ class Elevator:
         )
         if at_floor:
             return at_floor[0].direction
-
-        if self.stop_queue and self.stop_queue[0] != cur_floor:
-            return Direction.UP if self.stop_queue[0] > cur_floor else Direction.DOWN
 
         return Direction.IDLE
 

@@ -329,3 +329,77 @@ def test_idle_elevator_at_source_opens_doors_without_moving() -> None:
     )
     assert req.state is CallState.COMPLETED
     assert elev.nearest_floor() == 7
+
+
+def test_same_floor_idle_assignment_opens_doors_immediately_exact_ticks() -> None:
+    bldg_cfg = BuildingConfig(min_floor=0, max_floor=10, floor_height_m=3.5, lobby_floor=0)
+    elev_cfg = ElevatorsConfig()
+    doors_cfg = DoorsConfig(open_time_s=1.5, close_time_s=1.0, min_dwell_s=0.5)
+
+    # With doors_cfg bound (as Building does), assign_call enters DOORS_OPENING immediately.
+    elev = Elevator(0, 3, elev_cfg, bldg_cfg, doors_cfg=doors_cfg)
+    req = CallRequest(id=1, call_time=0.0, src=3, target=6)
+    elev.assign_call(req)
+    assert elev.state is ElevatorState.DOORS_OPENING
+    assert elev.door_open_ratio == 0.0
+
+    t = 0.0
+    for _ in range(29):
+        elev.step(0.05, t, doors_cfg)
+        t = round(t + 0.05, 9)
+        assert elev.state is ElevatorState.DOORS_OPENING
+    elev.step(0.05, t, doors_cfg)
+    assert elev.state is ElevatorState.BOARDING
+    assert req.state is CallState.ONBOARD
+
+    # Without pre-bound doors_cfg, step() advances DOORS_OPENING on tick 1 (30 ticks total).
+    elev_unbound = Elevator(0, 3, elev_cfg, bldg_cfg)
+    req2 = CallRequest(id=2, call_time=0.0, src=3, target=6)
+    elev_unbound.assign_call(req2)
+    t2 = 0.0
+    for _ in range(29):
+        elev_unbound.step(0.05, t2, doors_cfg)
+        t2 = round(t2 + 0.05, 9)
+        assert elev_unbound.state is ElevatorState.DOORS_OPENING
+    elev_unbound.step(0.05, t2, doors_cfg)
+    assert elev_unbound.state is ElevatorState.BOARDING
+
+
+def test_intermediate_alight_with_higher_down_call_never_drags_down_rider_up() -> None:
+    bldg_cfg = BuildingConfig(min_floor=0, max_floor=10, floor_height_m=3.5, lobby_floor=0)
+    elev_cfg = ElevatorsConfig(capacity_passengers=10, capacity_kg=1000.0)
+    doors_cfg = DoorsConfig(open_time_s=0.5, close_time_s=0.5, min_dwell_s=0.5)
+
+    elev = Elevator(0, 0, elev_cfg, bldg_cfg)
+    r_up_0_5 = CallRequest(id=1, call_time=0.0, src=0, target=5)
+    elev.assign_call(r_up_0_5)
+
+    t, _ = _step_until(elev, doors_cfg, lambda e, _: e.state is ElevatorState.ACCELERATING)
+    r_down_8_2 = CallRequest(id=2, call_time=t, src=8, target=2)
+    r_down_5_1 = CallRequest(id=3, call_time=t, src=5, target=1)
+    elev.assign_call(r_down_8_2)
+    elev.assign_call(r_down_5_1)
+    assert elev.stop_queue == [5, 8, 5, 2, 1]
+
+    # Stop at floor 5 to alight r_up_0_5 while r_down_8_2 is higher up:
+    # r_down_5_1 MUST NOT board while car still heads UP to 8!
+    t, _ = _step_until(
+        elev,
+        doors_cfg,
+        lambda e, _: e.nearest_floor() == 5 and e.state is ElevatorState.DOORS_CLOSING,
+        start_t=t,
+    )
+    assert r_up_0_5.state is CallState.COMPLETED
+    assert r_down_5_1.state is CallState.WAITING
+
+    t, _ = _step_until(
+        elev,
+        doors_cfg,
+        lambda e, _: e.state is ElevatorState.IDLE and not e.onboard and not e.assigned_waiting,
+        start_t=t,
+        max_steps=5000,
+    )
+    assert r_down_8_2.state is CallState.COMPLETED
+    assert r_down_5_1.state is CallState.COMPLETED
+    assert r_down_5_1.pickup_time is not None and r_down_8_2.pickup_time is not None
+    assert r_down_5_1.pickup_time > r_down_8_2.pickup_time

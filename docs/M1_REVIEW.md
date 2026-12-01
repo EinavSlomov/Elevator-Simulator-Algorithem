@@ -7,6 +7,8 @@
 **Baseline Verification:** `74 passed` (`pytest`), `All checks passed!` (`ruff check src tests`), clean working tree on `main`  
 **Verdict:** **Ready for M2 after a focused M1.1 hardening pass** (`3 Critical`, `3 Important`, `4 Minor`, `2 Test-Hardening Recommendations`)
 
+> **M1.1 Status (Implemented):** All Critical (`C1–C3`), Important (`I1–I3`), Minor (`M1–M4`), and Test-Hardening (`R1–R2`) findings below have been implemented with TDD regression tests and verified passing.
+
 ---
 
 ## 1. Strengths (What M1 Did Well)

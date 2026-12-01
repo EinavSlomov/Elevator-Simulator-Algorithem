@@ -37,6 +37,7 @@ class Building:
                 initial_floor=floor,
                 elevators_cfg=self.config.elevators,
                 building_cfg=self.config.building,
+                doors_cfg=self.config.doors,
             )
             for idx, floor in enumerate(initial_floors)
         ]
@@ -60,10 +61,25 @@ class Building:
                 f"{name} ({floor}) is outside building range [{self.min_floor}, {self.max_floor}]"
             )
 
-    def add_waiting_request(self, req: CallRequest) -> None:
-        """Validate floor bounds and enqueue ``req`` at its source floor."""
+    def validate_request(self, req: CallRequest) -> None:
+        """Verify floor bounds and single-car capacity limits for ``req``."""
         self._validate_floor("req.src", req.src)
         self._validate_floor("req.target", req.target)
+        max_pax = self.config.elevators.capacity_passengers
+        if req.passenger_count > max_pax:
+            raise ValueError(
+                f"req.passenger_count ({req.passenger_count}) exceeds "
+                f"capacity_passengers ({max_pax})"
+            )
+        max_kg = self.config.elevators.capacity_kg
+        if req.weight_kg > max_kg:
+            raise ValueError(
+                f"req.weight_kg ({req.weight_kg}) exceeds capacity_kg ({max_kg})"
+            )
+
+    def add_waiting_request(self, req: CallRequest) -> None:
+        """Validate request constraints and enqueue ``req`` at its source floor."""
+        self.validate_request(req)
         queue = self.waiting_by_floor[req.src]
         if req not in queue:
             queue.append(req)

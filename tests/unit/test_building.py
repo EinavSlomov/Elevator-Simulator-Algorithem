@@ -106,3 +106,29 @@ def test_building_reset_restores_initial_state() -> None:
     assert bldg.get_elevator(0).total_distance_m == 0.0
     assert bldg.get_elevator(0).total_stops == 0
     assert bldg.get_elevator(0).stop_queue == []
+
+
+def test_validate_request_checks_floor_bounds_and_single_car_capacity() -> None:
+    from elevator_sim.core.building import Building
+
+    cfg = SimulationConfig()
+    bldg = Building(cfg)
+
+    valid = CallRequest(id=1, call_time=0.0, src=0, target=5, passenger_count=10, weight_kg=800.0)
+    bldg.validate_request(valid)
+
+    too_many_pax = CallRequest(
+        id=2, call_time=0.0, src=0, target=5, passenger_count=11, weight_kg=500.0
+    )
+    with pytest.raises(ValueError, match="capacity_passengers"):
+        bldg.validate_request(too_many_pax)
+    with pytest.raises(ValueError, match="capacity_passengers"):
+        bldg.add_waiting_request(too_many_pax)
+
+    too_heavy = CallRequest(
+        id=3, call_time=0.0, src=0, target=5, passenger_count=1, weight_kg=801.0
+    )
+    with pytest.raises(ValueError, match="capacity_kg"):
+        bldg.validate_request(too_heavy)
+    with pytest.raises(ValueError, match="capacity_kg"):
+        bldg.add_waiting_request(too_heavy)

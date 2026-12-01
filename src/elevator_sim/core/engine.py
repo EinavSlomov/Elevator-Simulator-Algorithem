@@ -83,39 +83,84 @@ def validate_stop_queue_override(
                 f"({elevator.braking_distance_m():.2f}m)"
             )
 
+    cur_floor = elevator.nearest_floor()
+    at_open_door = elevator.state in {ElevatorState.DOORS_OPENING, ElevatorState.BOARDING}
+
     for req in elevator.onboard:
+        if at_open_door and req.target == cur_floor:
+            continue
         if req.target not in floors:
             return False, f"override drops onboard passenger target floor {req.target}"
 
-    cur_floor = elevator.nearest_floor()
-    at_open_door = elevator.state in {ElevatorState.DOORS_OPENING, ElevatorState.BOARDING}
+    alighting_pax = (
+        sum(req.passenger_count for req in elevator.onboard if req.target == cur_floor)
+        if at_open_door
+        else 0
+    )
+    alighting_kg = (
+        sum(req.weight_kg for req in elevator.onboard if req.target == cur_floor)
+        if at_open_door
+        else 0.0
+    )
+    rem_pax = elevator.elevators_cfg.capacity_passengers - (
+        elevator.current_passenger_count() - alighting_pax
+    )
+    rem_kg = elevator.elevators_cfg.capacity_kg - (
+        elevator.current_weight_kg() - alighting_kg
+    )
+
+    effective_dep_dir = elevator._stop_departure_dir
+    if at_open_door and effective_dep_dir == Direction.IDLE:
+        non_alighting = [req for req in elevator.onboard if req.target != cur_floor]
+        if floors and floors[0] != cur_floor:
+            effective_dep_dir = Direction.UP if floors[0] > cur_floor else Direction.DOWN
+        elif non_alighting:
+            effective_dep_dir = (
+                Direction.UP if non_alighting[0].target > cur_floor else Direction.DOWN
+            )
+
     waiting_obligations = [*elevator.assigned_waiting]
     if new_request not in waiting_obligations:
         waiting_obligations.append(new_request)
+    waiting_obligations.sort(key=lambda r: (r.call_time, r.id))
 
     for req in waiting_obligations:
+        fits_now = req.passenger_count <= rem_pax and req.weight_kg <= rem_kg + 1e-9
+        same_dir_or_unset = (
+            effective_dep_dir == Direction.IDLE or effective_dep_dir == req.direction
+        )
         can_board_now = (
             at_open_door
             and cur_floor == req.src
             and req.id not in elevator._deferred_ids
-            and (
-                elevator._stop_departure_dir == Direction.IDLE
-                or elevator._stop_departure_dir == req.direction
-            )
+            and same_dir_or_unset
+            and fits_now
         )
         if can_board_now:
+            if effective_dep_dir == Direction.IDLE:
+                effective_dep_dir = req.direction
+            rem_pax -= req.passenger_count
+            rem_kg -= req.weight_kg
             if req.target not in floors:
                 return False, f"override omits target {req.target} for boarding request {req.id}"
             continue
 
-        src_indices = [idx for idx, fl in enumerate(floors) if fl == req.src]
-        if not src_indices:
+        want_up = req.direction == Direction.UP
+        has_src = False
+        has_valid_pair = False
+        for idx, fl in enumerate(floors):
+            if fl == req.src:
+                has_src = True
+                if idx < len(floors) - 1 and (floors[idx + 1] > req.src) == want_up:
+                    if req.target in floors[idx + 1 :]:
+                        has_valid_pair = True
+                        break
+        if not has_src:
             return False, f"override omits waiting pickup floor {req.src} for request {req.id}"
-        first_src = src_indices[0]
-        if not any(idx > first_src and fl == req.target for idx, fl in enumerate(floors)):
+        if not has_valid_pair:
             return False, (
-                f"override must visit target {req.target} strictly after pickup {req.src} "
-                f"for request {req.id}"
+                f"override must depart pickup {req.src} in {req.direction.name} direction "
+                f"before visiting target {req.target} for request {req.id}"
             )
 
     return True, None
@@ -153,15 +198,26 @@ class SimulationEngine:
         self.recent_events: deque[dict[str, Any]] = deque(maxlen=50)
 
         self._all_requests: list[CallRequest] = []
+        self._req_by_id: dict[int, CallRequest] = {}
         self._pending_heap: list[tuple[float, int, CallRequest]] = []
         self._max_call_time: float = 0.0
         self._next_request_id: int = 1
 
         self.reset()
 
+    def _validate_requests_batch(self, requests: Sequence[CallRequest]) -> None:
+        """Verify unique request IDs and building constraints before activating requests."""
+        seen_ids: set[int] = set()
+        for req in requests:
+            if req.id in seen_ids:
+                raise ValueError(f"Duplicate CallRequest id {req.id}")
+            seen_ids.add(req.id)
+            self.building.validate_request(req)
+
     def reset(self, requests: Sequence[CallRequest] | None = None) -> None:
         """Restore t=0, reset fleet & recorder, and reload clean CallRequest clones."""
         if requests is not None:
+            self._validate_requests_batch(requests)
             self._initial_specs = [
                 _RequestSpec(
                     id=req.id,
@@ -174,6 +230,9 @@ class SimulationEngine:
                 for req in requests
             ]
 
+        instantiated = [spec.instantiate() for spec in self._initial_specs]
+        self._validate_requests_batch(instantiated)
+
         self.building.reset()
         self.recorder.reset()
         self.current_time_s = 0.0
@@ -181,7 +240,8 @@ class SimulationEngine:
         self.is_finished = False
         self.recent_events.clear()
 
-        self._all_requests = [spec.instantiate() for spec in self._initial_specs]
+        self._all_requests = instantiated
+        self._req_by_id = {req.id: req for req in self._all_requests}
         self._pending_heap = [
             (req.call_time, req.id, req) for req in self._all_requests
         ]
@@ -204,24 +264,28 @@ class SimulationEngine:
             if weight_kg is not None
             else passenger_count * self.config.traffic.avg_passenger_weight_kg
         )
+        req_id = self._next_request_id
+        if req_id in self._req_by_id:
+            raise ValueError(f"Duplicate CallRequest id {req_id}")
         req = CallRequest(
-            id=self._next_request_id,
+            id=req_id,
             call_time=self.current_time_s,
             src=src,
             target=target,
             passenger_count=passenger_count,
             weight_kg=resolved_weight,
         )
-        self._next_request_id += 1
+        self._dispatch_request(req)
+        self._next_request_id = req_id + 1
         self._all_requests.append(req)
+        self._req_by_id[req.id] = req
         self._max_call_time = max(self._max_call_time, req.call_time)
         self.is_finished = False
-        self._dispatch_request(req)
         return req
 
     def _dispatch_request(self, req: CallRequest) -> None:
-        """Validate floor bounds, ask allocator for assignment, and apply safely."""
-        self.building.add_waiting_request(req)
+        """Validate request, ask allocator for assignment, and enqueue without partial mutation."""
+        self.building.validate_request(req)
         building_snap = self.building.to_snapshot(self.current_time_s)
         raw_decision = self.allocator.allocate(req.to_snapshot(), building_snap)
 
@@ -240,6 +304,7 @@ class SimulationEngine:
                 f"elevator_id={decision.elevator_id}"
             )
 
+        self.building.add_waiting_request(req)
         elevator = self.building.get_elevator(decision.elevator_id)
         req.assigned_elevator_id = elevator.id
         req.assignment_time = self.current_time_s
@@ -299,7 +364,6 @@ class SimulationEngine:
 
         self.allocator.on_tick(self.building.to_snapshot(self.current_time_s))
 
-        req_by_id = {req.id: req for req in self._all_requests}
         for elevator in self.building.elevators:
             events = elevator.step(dt, self.current_time_s, self.config.doors)
             for ev in events:
@@ -319,7 +383,7 @@ class SimulationEngine:
                 else:
                     self.recorder.record_call_event(ev)
                     if ev.event_type is CallEventType.BOARD:
-                        boarded_req = req_by_id.get(ev.request_id)
+                        boarded_req = self._req_by_id.get(ev.request_id)
                         if boarded_req is not None:
                             self.building.remove_waiting_request(boarded_req)
 
@@ -327,7 +391,13 @@ class SimulationEngine:
         self.current_time_s = round(self.tick_count * dt, 9)
 
         if self._all_requests and not self._pending_heap:
-            if all(req.state is CallState.COMPLETED for req in self._all_requests):
+            all_completed = all(
+                req.state is CallState.COMPLETED for req in self._all_requests
+            )
+            all_elevators_idle = all(
+                elev.state is ElevatorState.IDLE for elev in self.building.elevators
+            )
+            if all_completed and all_elevators_idle:
                 self.is_finished = True
                 return
 

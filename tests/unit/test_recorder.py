@@ -169,6 +169,8 @@ def test_benchmark_result_metrics_and_percentiles() -> None:
     assert result.p95_wait_time_s == pytest.approx(9.6)
     assert result.max_wait_time_s == pytest.approx(10.0)
     assert result.avg_ride_time_s == pytest.approx(10.0)
+    assert result.p95_ride_time_s == pytest.approx(10.0)
+    assert result.max_ride_time_s == pytest.approx(10.0)
     assert result.avg_total_time_s == pytest.approx(16.0)
     assert result.p95_total_time_s == pytest.approx(19.6)
     assert result.max_total_time_s == pytest.approx(20.0)
@@ -201,5 +203,57 @@ def test_benchmark_result_handles_empty_requests_safely() -> None:
     assert empty_res.total_requests == 0
     assert empty_res.completed_requests == 0
     assert empty_res.avg_wait_time_s == 0.0
+    assert empty_res.p95_ride_time_s == 0.0
+    assert empty_res.max_ride_time_s == 0.0
     assert empty_res.p95_total_time_s == 0.0
     assert empty_res.throughput_req_per_min == 0.0
+
+
+def test_ride_time_percentiles_and_lf_csv_export(tmp_path: Path) -> None:
+    from elevator_sim.core.recorder import SimulationRecorder
+
+    bldg = Building(SimulationConfig())
+    requests = [
+        CallRequest(
+            id=i + 1,
+            call_time=0.0,
+            src=0,
+            target=5,
+            assigned_elevator_id=0,
+            assignment_time=0.0,
+            pickup_time=1.0,
+            dropoff_time=1.0 + 2.0 * (i + 1),
+            state=CallState.COMPLETED,
+        )
+        for i in range(5)
+    ]
+    recorder = SimulationRecorder()
+    recorder.record_call_event(
+        CallEvent(
+            event_type=CallEventType.CALL,
+            time_s=0.0,
+            request_id=1,
+            elevator_id=0,
+            src=0,
+            target=5,
+            passenger_count=1,
+        )
+    )
+    res = recorder.build_result(
+        building=bldg,
+        requests=requests,
+        algorithm_name="RideStats",
+        algorithm_version="1.0",
+        sim_duration_s=20.0,
+        compute_time_ms=1.0,
+    )
+    # Ride times: [2.0, 4.0, 6.0, 8.0, 10.0] -> avg=6.0, p95=9.6, max=10.0
+    assert res.avg_ride_time_s == pytest.approx(6.0)
+    assert res.p95_ride_time_s == pytest.approx(9.6)
+    assert res.max_ride_time_s == pytest.approx(10.0)
+
+    out_path = tmp_path / "lf_check.csv"
+    recorder.export_item10_csv(out_path)
+    raw = out_path.read_bytes()
+    assert b"\r\n" not in raw
+    assert b"\n" in raw

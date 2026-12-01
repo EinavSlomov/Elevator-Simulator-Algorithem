@@ -30,11 +30,9 @@ class AllocationDecision:
     def __post_init__(self) -> None:
         _require_strict_int("elevator_id", self.elevator_id, min_value=0)
         if self.stop_queue_override is not None:
-            frozen_stops = tuple(
-                _require_strict_int(f"stop_queue_override[{idx}]", floor)
-                for idx, floor in enumerate(self.stop_queue_override)
-            )
-            object.__setattr__(self, "stop_queue_override", frozen_stops)
+            if isinstance(self.stop_queue_override, (str, bytes)):
+                raise ValueError("stop_queue_override cannot be a str or bytes sequence")
+            object.__setattr__(self, "stop_queue_override", tuple(self.stop_queue_override))
         object.__setattr__(self, "metadata", _freeze_value(self.metadata))
 
 

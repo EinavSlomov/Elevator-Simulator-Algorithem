@@ -66,6 +66,8 @@ class BenchmarkResult:
     p95_wait_time_s: float
     max_wait_time_s: float
     avg_ride_time_s: float
+    p95_ride_time_s: float
+    max_ride_time_s: float
     avg_total_time_s: float
     p95_total_time_s: float
     max_total_time_s: float
@@ -151,6 +153,8 @@ class SimulationRecorder:
             p95_wait_time_s=_percentile(wait_times, 95.0),
             max_wait_time_s=wait_times[-1] if wait_times else 0.0,
             avg_ride_time_s=avg_ride,
+            p95_ride_time_s=_percentile(ride_times, 95.0),
+            max_ride_time_s=ride_times[-1] if ride_times else 0.0,
             avg_total_time_s=avg_total,
             p95_total_time_s=_percentile(total_times, 95.0),
             max_total_time_s=total_times[-1] if total_times else 0.0,
@@ -214,4 +218,4 @@ class SimulationRecorder:
         """Write the Item 10 chronological CSV log to a UTF-8 file."""
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(self.to_item10_csv_string(), encoding="utf-8")
+        target.write_text(self.to_item10_csv_string(), encoding="utf-8", newline="\n")

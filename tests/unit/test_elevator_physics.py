@@ -34,6 +34,11 @@ def test_allocation_decision_immutable() -> None:
         AllocationDecision(elevator_id=-1)
     with pytest.raises(ValueError):
         AllocationDecision(elevator_id=True)
+    with pytest.raises(ValueError):
+        AllocationDecision(elevator_id=0, stop_queue_override="35")
+
+    bad_elem_decision = AllocationDecision(elevator_id=0, stop_queue_override=[3.0, 5])  # type: ignore[list-item]
+    assert bad_elem_decision.stop_queue_override == (3.0, 5)
 
 
 def test_single_floor_triangle_and_multi_floor_trapezoid_motion() -> None:
@@ -233,3 +238,42 @@ def test_elevator_capacity_helpers_and_snapshot() -> None:
     assert snap.stop_queue == (4, 2, 0)
     assert snap.passenger_count == 3
     assert snap.current_weight_kg == pytest.approx(220.0)
+
+
+def test_insert_call_default_look_preserves_existing_calls() -> None:
+    from elevator_sim.core.elevator import Elevator
+
+    bldg_cfg = BuildingConfig(min_floor=0, max_floor=10, floor_height_m=3.5, lobby_floor=0)
+    elev_cfg = ElevatorsConfig(max_speed_mps=2.5, acceleration_mps2=1.0)
+    elev = Elevator(0, 1, elev_cfg, bldg_cfg)
+    elev.state = ElevatorState.ACCELERATING
+    elev.direction = Direction.UP
+    elev.velocity_mps = 0.5
+    elev.onboard.append(CallRequest(id=1, call_time=0.0, src=0, target=10, state=CallState.ONBOARD))
+    elev.rebuild_default_look_queue()
+
+    elev.insert_call_default_look(3, 7)
+    assert elev.stop_queue == [3, 7, 10]
+
+    with pytest.raises(ValueError):
+        elev.insert_call_default_look(3, 3)
+    with pytest.raises(ValueError):
+        elev.insert_call_default_look(-1, 5)
+
+
+def test_can_stop_at_floor_preserves_committed_decelerating_stop() -> None:
+    from elevator_sim.core.elevator import Elevator
+
+    bldg_cfg = BuildingConfig(min_floor=0, max_floor=10, floor_height_m=3.5, lobby_floor=0)
+    elev_cfg = ElevatorsConfig(max_speed_mps=2.5, acceleration_mps2=1.0)
+    elev = Elevator(0, 0, elev_cfg, bldg_cfg)
+    elev.set_stop_queue([2])
+    elev.state = ElevatorState.DECELERATING
+    elev.direction = Direction.UP
+    # Place elevator slightly past ideal stopping distance (e.g., from sub-tick alignment),
+    # while still short of floor 2 (7.0 m).
+    elev.position_m = 5.1
+    elev.velocity_mps = 2.0  # d_stop = 2.0^2 / (2*1.0) = 2.0m > 1.9m remaining
+
+    assert elev.can_stop_at_floor(2) is True
+    assert elev.can_stop_at_floor(1) is False
