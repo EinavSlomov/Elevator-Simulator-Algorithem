@@ -28,7 +28,7 @@ Our guiding philosophy is **bottom-up vertical decoupling**:
 
 | Milestone | Progress Band | Weight | Ex3 Items | Status | Core Deliverable | Sub-Plan Slot |
 | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
-| **M0: Project Foundation, Repo & Schemas** | `0% → 10%` | `+10%` | 1, 4, 6 | Not Started | Repo layout, `pyproject.toml`, `SimulationConfig` JSON schema, core domain DTOs & enums | `docs/superpowers/plans/M0-foundation-schemas.md` |
+| **M0: Project Foundation, Repo & Schemas** | `0% → 10%` | `+10%` | 1, 4, 6 | Done | Repo layout, `pyproject.toml`, `SimulationConfig` JSON schema, core domain DTOs & enums | `docs/superpowers/plans/M0-foundation-schemas.md` |
 | **M1: Physics, Dynamic Doors & Headless Engine** | `10% → 28%` | `+18%` | 4, 8, 10 | Not Started | `Elevator` kinematics + dynamic door state machine, `Building`, `SimulationEngine`, `SimulationRecorder` (Item 10 log) | `docs/superpowers/plans/M1-physics-engine.md` |
 | **M2: Scalable Stress-Test Generator & Request I/O** | `28% → 42%` | `+14%` | 7 | Not Started | Fleet-scaled NHPP `RequestGenerator` (5 profiles, 4 difficulties), deterministic seeding, CSV/JSON I/O | `docs/superpowers/plans/M2-stress-generator.md` |
 | **M3: Allocator Subsystem, Smart DD & Plugin Loader** | `42% → 58%` | `+16%` | 2, 5, 8 | Not Started | `Allocator` ABC, override guardrails, 3 baselines + `SmartDestinationDispatchAllocator`, external `.py` `AlgorithmLoader`, CLI | `docs/superpowers/plans/M3-allocators-plugins.md` |
@@ -36,7 +36,7 @@ Our guiding philosophy is **bottom-up vertical decoupling**:
 | **M5: Comprehensive Testing & Multi-Fleet Validation** | `78% → 86%` | `+8%` | 9 | Not Started | Full `pytest` unit/integration suite, multi-fleet stress sweeps, invariant proofs, smart-vs-baseline tuning | `docs/superpowers/plans/M5-testing-tuning.md` |
 | **M6: ESP32 Hardware-in-the-Loop (WiFi / BLE)** | `86% → 95%` | `+9%` | 3, 11 | Not Started | `ESP32Allocator` PC adapter + ESP32 firmware allocation node over WiFi/BLE with timeout fallback | `docs/superpowers/plans/M6-esp32-hardware.md` |
 | **M7: Final Packaging, Docs, Results & Demo Prep** | `95% → 100%` | `+5%` | 2, 3, 4, 9, 12 | Not Started | UML/HLD/LLD diagrams, Item 12 results write-up, benchmark charts, submission polish & demo runbook | `docs/superpowers/plans/M7-final-delivery.md` |
-| **Total** | **`0% → 100%`** | **`100%`** | **1–12** | **0% Complete** | **End-to-End Smart Elevator System** | — |
+| **Total** | **`0% → 100%`** | **`100%`** | **1–12** | **10% Complete** | **End-to-End Smart Elevator System** | — |
 
 ---
 

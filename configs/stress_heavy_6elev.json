@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "building": {
+    "name": "Heavy Stress Tower",
+    "min_floor": -2,
+    "max_floor": 20,
+    "floor_height_m": 3.5,
+    "lobby_floor": 0
+  },
+  "elevators": {
+    "count": 6,
+    "capacity_passengers": 12,
+    "capacity_kg": 960.0,
+    "max_speed_mps": 2.5,
+    "acceleration_mps2": 1.0,
+    "initial_floors": null
+  },
+  "doors": {
+    "open_time_s": 1.5,
+    "close_time_s": 1.8,
+    "min_dwell_s": 2.0,
+    "boarding_time_per_person_s": 0.8,
+    "alighting_time_per_person_s": 0.6,
+    "close_extra_per_person_s": 0.25,
+    "max_door_reopens": 5
+  },
+  "simulation": {
+    "dt_s": 0.05,
+    "random_seed": 2026,
+    "drain_timeout_s": 600.0,
+    "allocator_timeout_ms": 50.0
+  },
+  "traffic": {
+    "profile": "stress_wave",
+    "difficulty": "extreme",
+    "duration_s": 300.0,
+    "avg_passenger_weight_kg": 75.0,
+    "weight_std_kg": 12.0,
+    "group_arrival_probability": 0.25,
+    "max_group_size": 4,
+    "scale_with_elevators": true
+  }
+}
