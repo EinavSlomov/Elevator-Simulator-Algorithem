@@ -62,6 +62,7 @@ def test_default_config_matches_spec_values() -> None:
     assert summary["config_hash"] == cfg.config_hash()
     assert summary["building"]["num_floors"] == 15
     assert summary["elevators"]["count"] == 4
+    assert summary["elevators"]["initial_floors"] == [0, 0, 0, 0]
 
 
 def test_negative_basement_floors_and_floor_to_meters() -> None:
@@ -75,6 +76,10 @@ def test_negative_basement_floors_and_floor_to_meters() -> None:
         bldg.floor_to_meters(-3)
     with pytest.raises(ValueError):
         bldg.floor_to_meters(11)
+    with pytest.raises(TypeError):
+        bldg.floor_to_meters(1.5)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        bldg.floor_to_meters(True)  # type: ignore[arg-type]
 
 
 def test_unknown_or_misspelled_keys_rejected() -> None:
@@ -82,10 +87,19 @@ def test_unknown_or_misspelled_keys_rejected() -> None:
         SimulationConfig.model_validate({"unknown_top_level": 123})
 
     with pytest.raises(ValidationError):
+        SimulationConfig.model_validate({"building": {"floors_count": 15}})
+
+    with pytest.raises(ValidationError):
         SimulationConfig.model_validate({"elevators": {"max_speed": 2.5}})
 
     with pytest.raises(ValidationError):
         SimulationConfig.model_validate({"doors": {"open_time": 1.5}})
+
+    with pytest.raises(ValidationError):
+        SimulationConfig.model_validate({"simulation": {"dt": 0.05}})
+
+    with pytest.raises(ValidationError):
+        SimulationConfig.model_validate({"traffic": {"rate": 1.0}})
 
 
 def test_cross_field_constraints_rejected() -> None:
@@ -94,6 +108,13 @@ def test_cross_field_constraints_rejected() -> None:
         SimulationConfig(
             elevators=ElevatorsConfig(capacity_passengers=3),
             traffic=TrafficConfig(max_group_size=4),
+        )
+
+    # max_group_size * avg_passenger_weight_kg > capacity_kg (I3)
+    with pytest.raises(ValidationError):
+        SimulationConfig(
+            elevators=ElevatorsConfig(capacity_passengers=10, capacity_kg=200.0),
+            traffic=TrafficConfig(max_group_size=4, avg_passenger_weight_kg=75.0),
         )
 
     # initial_floors wrong length
@@ -183,3 +204,28 @@ def test_config_hash_key_order_invariant_and_utf8_round_trip(tmp_path: Path) -> 
     assert reloaded == cfg
     assert len(cfg.config_hash()) == 64
     assert reloaded.config_hash() == cfg.config_hash()
+
+
+def test_strict_int_and_whitespace_validation() -> None:
+    assert BuildingConfig(name="  Ariel Tower  ").name == "Ariel Tower"
+
+    with pytest.raises(ValidationError):
+        BuildingConfig(name="   ")
+
+    with pytest.raises(ValidationError):
+        ElevatorsConfig(count=True)  # type: ignore[arg-type]
+
+    with pytest.raises(ValidationError):
+        ElevatorsConfig(count=4.0)  # type: ignore[arg-type]
+
+    with pytest.raises(ValidationError):
+        ElevatorsConfig(count=4, initial_floors=(True, 0, 0, 0))  # type: ignore[arg-type]
+
+
+def test_config_hash_normalizes_null_vs_explicit_lobby_floors() -> None:
+    implicit = SimulationConfig()
+    explicit = SimulationConfig(elevators=ElevatorsConfig(initial_floors=(0, 0, 0, 0)))
+
+    assert implicit.resolved_initial_floors() == explicit.resolved_initial_floors()
+    assert implicit.config_hash() == explicit.config_hash()
+

@@ -40,14 +40,53 @@ class ElevatorState(StrEnum):
     DOORS_CLOSING = "DOORS_CLOSING"
 
 
+class CallEventType(StrEnum):
+    """Lifecycle event types recorded for Destination Dispatch requests."""
+
+    CALL = "CALL"
+    BOARD = "BOARD"
+    ALIGHT = "ALIGHT"
+
+
+def _require_strict_int(name: str, value: object, *, min_value: int | None = None) -> int:
+    """Validate that value is a real int (rejecting bool and float)."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{name} ({value!r}) must be an int")
+    if min_value is not None and value < min_value:
+        raise ValueError(f"{name} ({value}) must be >= {min_value}")
+    return value
+
+
+def _require_finite_number(
+    name: str,
+    value: object,
+    *,
+    min_value: float | None = None,
+    strictly_positive: bool = False,
+) -> float:
+    """Validate that value is a finite int/float (rejecting bool, NaN, inf)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"{name} ({value!r}) must be a finite float")
+    numeric = float(value)
+    if not math.isfinite(numeric):
+        raise ValueError(f"{name} ({value}) must be finite")
+    if strictly_positive and numeric <= 0.0:
+        raise ValueError(f"{name} ({numeric}) must be > 0.0")
+    if min_value is not None and numeric < min_value:
+        raise ValueError(f"{name} ({numeric}) must be >= {min_value}")
+    return numeric
+
+
 def _freeze_value(value: Any) -> Any:
-    """Recursively freeze nested mappings and sequences for read-only snapshots."""
+    """Recursively freeze nested mappings, sequences, sets, and bytearrays."""
     if isinstance(value, Mapping):
         return MappingProxyType({k: _freeze_value(v) for k, v in value.items()})
-    if isinstance(value, list):
+    if isinstance(value, list | tuple):
         return tuple(_freeze_value(item) for item in value)
-    if isinstance(value, tuple):
-        return tuple(_freeze_value(item) for item in value)
+    if isinstance(value, set | frozenset):
+        return frozenset(_freeze_value(item) for item in value)
+    if isinstance(value, bytearray):
+        return bytes(value)
     return value
 
 
@@ -85,6 +124,15 @@ class ElevatorSnapshot:
     current_weight_kg: float
     capacity_passengers: int
     capacity_kg: float
+    door_obstructed: bool = False
+    door_reopen_count_this_stop: int = 0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "stop_queue", tuple(self.stop_queue))
+        object.__setattr__(self, "onboard_requests", tuple(self.onboard_requests))
+        object.__setattr__(
+            self, "assigned_waiting_requests", tuple(self.assigned_waiting_requests)
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +149,7 @@ class BuildingSnapshot:
     config_summary: Mapping[str, Any]
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "elevators", tuple(self.elevators))
         object.__setattr__(self, "config_summary", _freeze_value(self.config_summary))
 
 
@@ -121,16 +170,30 @@ class CallRequest:
     state: CallState = CallState.PENDING
 
     def __post_init__(self) -> None:
-        if self.id < 1:
-            raise ValueError(f"id ({self.id}) must be >= 1")
-        if not math.isfinite(self.call_time) or self.call_time < 0.0:
-            raise ValueError(f"call_time ({self.call_time}) must be a finite float >= 0.0")
+        _require_strict_int("id", self.id, min_value=1)
+        _require_finite_number("call_time", self.call_time, min_value=0.0)
+        _require_strict_int("src", self.src)
+        _require_strict_int("target", self.target)
         if self.src == self.target:
             raise ValueError(f"src ({self.src}) and target ({self.target}) cannot be equal")
-        if self.passenger_count < 1:
-            raise ValueError(f"passenger_count ({self.passenger_count}) must be >= 1")
-        if not math.isfinite(self.weight_kg) or self.weight_kg <= 0.0:
-            raise ValueError(f"weight_kg ({self.weight_kg}) must be a finite float > 0.0")
+        _require_strict_int("passenger_count", self.passenger_count, min_value=1)
+        _require_finite_number("weight_kg", self.weight_kg, strictly_positive=True)
+
+        if self.assigned_elevator_id is not None:
+            _require_strict_int("assigned_elevator_id", self.assigned_elevator_id, min_value=0)
+        if self.assignment_time is not None:
+            _require_finite_number(
+                "assignment_time", self.assignment_time, min_value=self.call_time
+            )
+        if self.pickup_time is not None:
+            min_pickup = (
+                self.assignment_time if self.assignment_time is not None else self.call_time
+            )
+            _require_finite_number("pickup_time", self.pickup_time, min_value=min_pickup)
+        if self.dropoff_time is not None:
+            if self.pickup_time is None:
+                raise ValueError("dropoff_time cannot be set when pickup_time is None")
+            _require_finite_number("dropoff_time", self.dropoff_time, min_value=self.pickup_time)
 
     @property
     def direction(self) -> Direction:
@@ -154,7 +217,7 @@ class CallRequest:
     @property
     def total_time(self) -> float | None:
         """Total service time from call_time until dropoff_time."""
-        if self.dropoff_time is None:
+        if self.pickup_time is None or self.dropoff_time is None:
             return None
         return self.dropoff_time - self.call_time
 
@@ -175,7 +238,10 @@ class CallRequest:
 
 @dataclass(frozen=True, slots=True)
 class StopEvent:
-    """Immutable record emitted when an elevator completes a floor stop."""
+    """Immutable record emitted when an elevator completes a floor stop.
+
+    ``boarded`` and ``alighted`` represent passenger headcounts (not request counts).
+    """
 
     time_s: float
     elevator_id: int
@@ -184,15 +250,34 @@ class StopEvent:
     alighted: int
     dwell_s: float
 
+    def __post_init__(self) -> None:
+        _require_finite_number("time_s", self.time_s, min_value=0.0)
+        _require_strict_int("elevator_id", self.elevator_id, min_value=0)
+        _require_strict_int("stop_floor", self.stop_floor)
+        _require_strict_int("boarded", self.boarded, min_value=0)
+        _require_strict_int("alighted", self.alighted, min_value=0)
+        _require_finite_number("dwell_s", self.dwell_s, min_value=0.0)
+
 
 @dataclass(frozen=True, slots=True)
 class CallEvent:
-    """Immutable record emitted for a call assignment lifecycle event."""
+    """Immutable record emitted for a call assignment, boarding, or alighting event."""
 
-    event_type: str
+    event_type: CallEventType | str
     time_s: float
     request_id: int
     elevator_id: int
     src: int
     target: int
     passenger_count: int
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "event_type", CallEventType(self.event_type))
+        _require_finite_number("time_s", self.time_s, min_value=0.0)
+        _require_strict_int("request_id", self.request_id, min_value=1)
+        _require_strict_int("elevator_id", self.elevator_id, min_value=0)
+        _require_strict_int("src", self.src)
+        _require_strict_int("target", self.target)
+        if self.src == self.target:
+            raise ValueError(f"src ({self.src}) and target ({self.target}) cannot be equal")
+        _require_strict_int("passenger_count", self.passenger_count, min_value=1)

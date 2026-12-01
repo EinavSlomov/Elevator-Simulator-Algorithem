@@ -13,6 +13,7 @@ from elevator_sim.core.config import (
 from elevator_sim.core.models import (
     BuildingSnapshot,
     CallEvent,
+    CallEventType,
     CallRequest,
     CallRequestSnapshot,
     CallState,
@@ -26,6 +27,7 @@ __all__ = [
     "BuildingConfig",
     "BuildingSnapshot",
     "CallEvent",
+    "CallEventType",
     "CallRequest",
     "CallRequestSnapshot",
     "CallState",

@@ -1,5 +1,7 @@
 # Milestone M0 Code Review & Remediation Checklist (`0% → 10%`)
 
+> **Status:** All M0.1 hardening items (`I1–I4` and `M1–M5`) have been implemented and verified via TDD (`pytest` + `ruff`).
+
 **Reviewed Range:** `1635e02..9632703` (M0 Phases 1–4)  
 **Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](./superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
 **Roadmap Reference:** [MASTER_ROADMAP.md](./MASTER_ROADMAP.md)  

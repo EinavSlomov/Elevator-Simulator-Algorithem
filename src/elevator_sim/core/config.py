@@ -8,7 +8,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 
 class TrafficProfile(StrEnum):
@@ -31,12 +31,13 @@ class TrafficDifficulty(StrEnum):
 
 
 class StrictConfigModel(BaseModel):
-    """Immutable Pydantic base forbidding unknown keys and non-finite floats."""
+    """Immutable Pydantic base forbidding unknown keys, blank strings, and NaN/inf."""
 
     model_config = ConfigDict(
         extra="forbid",
         frozen=True,
         allow_inf_nan=False,
+        str_strip_whitespace=True,
     )
 
 
@@ -44,10 +45,10 @@ class BuildingConfig(StrictConfigModel):
     """Physical building geometry and floor bounds."""
 
     name: str = Field(default="Ariel Smart Tower", min_length=1)
-    min_floor: int = 0
-    max_floor: int = 14
+    min_floor: StrictInt = 0
+    max_floor: StrictInt = 14
     floor_height_m: float = Field(default=3.5, gt=0.0)
-    lobby_floor: int = 0
+    lobby_floor: StrictInt = 0
 
     @model_validator(mode="after")
     def _validate_floor_bounds(self) -> BuildingConfig:
@@ -70,6 +71,8 @@ class BuildingConfig(StrictConfigModel):
 
     def floor_to_meters(self, floor: int) -> float:
         """Convert an integer floor index to vertical position in meters."""
+        if isinstance(floor, bool) or not isinstance(floor, int):
+            raise TypeError(f"floor must be an int, got {type(floor).__name__}")
         if not (self.min_floor <= floor <= self.max_floor):
             raise ValueError(
                 f"floor ({floor}) is outside building range [{self.min_floor}, {self.max_floor}]"
@@ -80,12 +83,12 @@ class BuildingConfig(StrictConfigModel):
 class ElevatorsConfig(StrictConfigModel):
     """Elevator fleet kinematics and capacity configuration."""
 
-    count: int = Field(default=4, ge=1)
-    capacity_passengers: int = Field(default=10, ge=1)
+    count: StrictInt = Field(default=4, ge=1)
+    capacity_passengers: StrictInt = Field(default=10, ge=1)
     capacity_kg: float = Field(default=800.0, gt=0.0)
     max_speed_mps: float = Field(default=2.5, gt=0.0)
     acceleration_mps2: float = Field(default=1.0, gt=0.0)
-    initial_floors: tuple[int, ...] | None = None
+    initial_floors: tuple[StrictInt, ...] | None = None
 
 
 class DoorsConfig(StrictConfigModel):
@@ -97,14 +100,14 @@ class DoorsConfig(StrictConfigModel):
     boarding_time_per_person_s: float = Field(default=0.8, ge=0.0)
     alighting_time_per_person_s: float = Field(default=0.6, ge=0.0)
     close_extra_per_person_s: float = Field(default=0.25, ge=0.0)
-    max_door_reopens: int = Field(default=5, ge=0)
+    max_door_reopens: StrictInt = Field(default=5, ge=0)
 
 
 class SimulationSettings(StrictConfigModel):
     """Discrete-time engine execution and timeout parameters."""
 
     dt_s: float = Field(default=0.05, ge=0.01, le=0.2)
-    random_seed: int = 42
+    random_seed: StrictInt = 42
     drain_timeout_s: float = Field(default=600.0, gt=0.0)
     allocator_timeout_ms: float = Field(default=50.0, gt=0.0)
 
@@ -118,7 +121,7 @@ class TrafficConfig(StrictConfigModel):
     avg_passenger_weight_kg: float = Field(default=75.0, gt=0.0)
     weight_std_kg: float = Field(default=12.0, ge=0.0)
     group_arrival_probability: float = Field(default=0.25, ge=0.0, le=1.0)
-    max_group_size: int = Field(default=4, ge=1)
+    max_group_size: StrictInt = Field(default=4, ge=1)
     scale_with_elevators: bool = True
 
 
@@ -138,6 +141,16 @@ class SimulationConfig(StrictConfigModel):
             raise ValueError(
                 f"traffic.max_group_size ({self.traffic.max_group_size}) cannot exceed "
                 f"elevators.capacity_passengers ({self.elevators.capacity_passengers})"
+            )
+
+        max_expected_group_weight_kg = (
+            self.traffic.max_group_size * self.traffic.avg_passenger_weight_kg
+        )
+        if max_expected_group_weight_kg > self.elevators.capacity_kg:
+            raise ValueError(
+                f"Nominal max group weight ({max_expected_group_weight_kg:.1f} kg = "
+                f"traffic.max_group_size * traffic.avg_passenger_weight_kg) cannot exceed "
+                f"elevators.capacity_kg ({self.elevators.capacity_kg:.1f} kg)"
             )
 
         if self.elevators.initial_floors is not None:
@@ -161,9 +174,11 @@ class SimulationConfig(StrictConfigModel):
         return (self.building.lobby_floor,) * self.elevators.count
 
     def config_hash(self) -> str:
-        """Compute deterministic SHA-256 hash independent of JSON key order or formatting."""
+        """Compute deterministic SHA-256 hash independent of JSON key order or null floors."""
+        payload = self.model_dump(mode="json")
+        payload["elevators"]["initial_floors"] = list(self.resolved_initial_floors())
         canonical = json.dumps(
-            self.model_dump(mode="json"),
+            payload,
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=False,
@@ -189,6 +204,7 @@ class SimulationConfig(StrictConfigModel):
                 "capacity_kg": self.elevators.capacity_kg,
                 "max_speed_mps": self.elevators.max_speed_mps,
                 "acceleration_mps2": self.elevators.acceleration_mps2,
+                "initial_floors": list(self.resolved_initial_floors()),
             },
             "doors": self.doors.model_dump(mode="json"),
             "simulation": self.simulation.model_dump(mode="json"),

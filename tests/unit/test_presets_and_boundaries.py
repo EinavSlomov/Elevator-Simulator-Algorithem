@@ -13,7 +13,18 @@ FORBIDDEN_CORE_IMPORTS = {
     "websockets",
     "bleak",
     "serial",
+    "socket",
+    "http",
+    "urllib",
+    "requests",
+    "httpx",
 }
+FORBIDDEN_INTERNAL_PREFIXES = (
+    "elevator_sim.web",
+    "elevator_sim.cli",
+    "elevator_sim.allocators",
+    "elevator_sim.generator",
+)
 
 
 def test_all_preset_configs_load_cleanly() -> None:
@@ -64,6 +75,7 @@ def test_core_public_exports() -> None:
         BuildingConfig,
         BuildingSnapshot,
         CallEvent,
+        CallEventType,
         CallRequest,
         CallRequestSnapshot,
         CallState,
@@ -84,6 +96,7 @@ def test_core_public_exports() -> None:
         "BuildingConfig",
         "BuildingSnapshot",
         "CallEvent",
+        "CallEventType",
         "CallRequest",
         "CallRequestSnapshot",
         "CallState",
@@ -108,6 +121,7 @@ def test_core_public_exports() -> None:
             BuildingConfig,
             BuildingSnapshot,
             CallEvent,
+            CallEventType,
             CallRequest,
             CallRequestSnapshot,
             CallState,
@@ -127,7 +141,7 @@ def test_core_public_exports() -> None:
 
 
 def test_core_has_zero_web_or_hardware_imports() -> None:
-    py_files = sorted(CORE_DIR.glob("*.py"))
+    py_files = sorted(CORE_DIR.rglob("*.py"))
     assert py_files, "Expected Python modules in src/elevator_sim/core/"
 
     for py_file in py_files:
@@ -139,8 +153,19 @@ def test_core_has_zero_web_or_hardware_imports() -> None:
                     assert top_level not in FORBIDDEN_CORE_IMPORTS, (
                         f"Forbidden import '{alias.name}' in {py_file}"
                     )
+                    assert not alias.name.startswith(FORBIDDEN_INTERNAL_PREFIXES), (
+                        f"Forbidden upward import '{alias.name}' in {py_file}"
+                    )
             elif isinstance(node, ast.ImportFrom) and node.module:
                 top_level = node.module.split(".")[0]
                 assert top_level not in FORBIDDEN_CORE_IMPORTS, (
                     f"Forbidden import '{node.module}' in {py_file}"
                 )
+                assert not node.module.startswith(FORBIDDEN_INTERNAL_PREFIXES), (
+                    f"Forbidden upward import '{node.module}' in {py_file}"
+                )
+
+
+def test_repo_hygiene_markers_present() -> None:
+    assert (REPO_ROOT / "src" / "elevator_sim" / "py.typed").is_file()
+    assert (REPO_ROOT / ".gitattributes").is_file()
