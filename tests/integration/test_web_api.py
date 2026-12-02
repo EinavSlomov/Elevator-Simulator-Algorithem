@@ -157,3 +157,29 @@ def test_websocket_sim_stream_kiosk_step_play_pause_and_reset() -> None:
             ws.send_json({"cmd": "reset"})
             reset_frame = ws.receive_json()
             assert reset_frame["t"] == 0.0
+
+
+def test_static_frontend_and_vendored_three_assets_served() -> None:
+    with _make_client() as client:
+        index_resp = client.get("/")
+        assert index_resp.status_code == 200
+        assert "importmap" in index_resp.text
+        assert "/vendor/three.module.min.js" in index_resp.text
+        assert "/js/main.js" in index_resp.text
+
+        for asset_path in (
+            "/css/styles.css",
+            "/js/kiosk.js",
+            "/js/scoreboard.js",
+            "/js/main.js",
+            "/vendor/three.module.min.js",
+            "/vendor/OrbitControls.js",
+        ):
+            resp = client.get(asset_path)
+            assert resp.status_code == 200, f"Expected 200 for {asset_path}"
+            assert len(resp.content) > 0
+
+        orbit_resp = client.get("/vendor/OrbitControls.js")
+        assert "from 'three';" in orbit_resp.text
+        assert "https://" not in orbit_resp.text
+
