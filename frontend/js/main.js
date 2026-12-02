@@ -87,7 +87,6 @@ function initApp() {
   const speedSelect = document.getElementById("select-speed");
   const resetSimBtn = document.getElementById("btn-reset-sim");
   const resetCameraBtn = document.getElementById("btn-reset-camera");
-  const lobbyViewBtn = document.getElementById("btn-lobby-view");
   const followSelect = document.getElementById("select-follow-elevator");
 
   const drawerLeft = document.getElementById("drawer-left");
@@ -100,6 +99,7 @@ function initApp() {
   const cfgMinFloor = document.getElementById("cfg-min-floor");
   const cfgMaxFloor = document.getElementById("cfg-max-floor");
   const cfgElevCount = document.getElementById("cfg-elev-count");
+  const cfgCapacity = document.getElementById("cfg-capacity");
   const cfgProfile = document.getElementById("cfg-profile");
   const cfgDifficulty = document.getElementById("cfg-difficulty");
   const cfgDuration = document.getElementById("cfg-duration");
@@ -125,8 +125,6 @@ function initApp() {
   const fleetStatusList = document.getElementById("fleet-status-list");
   const eventTicker = document.getElementById("event-ticker");
   const requestsFileName = document.getElementById("requests-file-name");
-  const moreMenuBtn = document.getElementById("btn-more-menu");
-  const morePopover = document.getElementById("more-popover");
 
   let ws = null;
   let reconnectDelayMs = 500;
@@ -182,6 +180,9 @@ function initApp() {
     cfgMinFloor.value = String(cfg.building.min_floor);
     cfgMaxFloor.value = String(cfg.building.max_floor);
     cfgElevCount.value = String(cfg.elevators.count);
+    if (cfgCapacity) {
+      cfgCapacity.value = String(cfg.elevators.capacity_passengers);
+    }
     cfgProfile.value = cfg.traffic.profile;
     cfgDifficulty.value = cfg.traffic.difficulty;
     cfgDuration.value = String(cfg.traffic.duration_s);
@@ -210,6 +211,9 @@ function initApp() {
     base.elevators = {
       ...(base.elevators || {}),
       count: nextElevCount,
+      capacity_passengers: cfgCapacity
+        ? Number(cfgCapacity.value)
+        : base.elevators?.capacity_passengers,
     };
     if (prevCount !== nextElevCount) {
       base.elevators.initial_floors = null;
@@ -235,11 +239,20 @@ function initApp() {
     cfgJsonEditor.value = JSON.stringify(updated, null, 2);
   }
 
-  [cfgMinFloor, cfgMaxFloor, cfgElevCount, cfgProfile, cfgDifficulty, cfgDuration, cfgSeed].forEach(
-    (el) => {
+  [
+    cfgMinFloor,
+    cfgMaxFloor,
+    cfgElevCount,
+    cfgCapacity,
+    cfgProfile,
+    cfgDifficulty,
+    cfgDuration,
+    cfgSeed,
+  ]
+    .filter(Boolean)
+    .forEach((el) => {
       el.addEventListener("change", syncJsonFromQuickFields);
-    },
-  );
+    });
 
   function syncFollowDropdown(elevCount) {
     if (elevCount === lastElevCount) {
@@ -247,14 +260,15 @@ function initApp() {
     }
     lastElevCount = elevCount;
     const prev = followSelect.value;
-    followSelect.innerHTML = '<option value="">Overview (Free)</option>';
+    followSelect.innerHTML =
+      '<option value="">Overview (Free)</option><option value="lobby">Lobby View</option>';
     for (let id = 0; id < elevCount; id += 1) {
       const opt = document.createElement("option");
       opt.value = String(id);
       opt.textContent = `Follow E#${id}`;
       followSelect.appendChild(opt);
     }
-    if (prev !== "" && Number(prev) >= 0 && Number(prev) < elevCount) {
+    if (prev === "lobby" || (prev !== "" && Number(prev) >= 0 && Number(prev) < elevCount)) {
       followSelect.value = prev;
     }
   }
@@ -318,7 +332,8 @@ function initApp() {
     }
 
     if (frame.building) {
-      buildingSubtitle.textContent = `${frame.building.name} | F${frame.building.min_floor}..${frame.building.max_floor} | ${frame.building.elevator_count}E`;
+      const cap = frame.building.capacity_passengers ?? "-";
+      buildingSubtitle.textContent = `${frame.building.name} | F${frame.building.min_floor}..${frame.building.max_floor} | ${frame.building.elevator_count}E | Cap ${cap}`;
       kiosk.syncBuilding(frame.building);
       syncFollowDropdown(frame.building.elevator_count);
     }
@@ -424,15 +439,14 @@ function initApp() {
       scene3d.resetCamera();
     }
   });
-  lobbyViewBtn.addEventListener("click", () => {
-    followSelect.value = "";
-    if (scene3d && typeof scene3d.setLobbyView === "function") {
-      scene3d.setLobbyView();
-    }
-  });
   followSelect.addEventListener("change", () => {
     const val = followSelect.value;
-    if (scene3d && typeof scene3d.followElevator === "function") {
+    if (!scene3d) {
+      return;
+    }
+    if (val === "lobby" && typeof scene3d.setLobbyView === "function") {
+      scene3d.setLobbyView();
+    } else if (typeof scene3d.followElevator === "function") {
       scene3d.followElevator(val === "" ? null : Number(val));
     }
   });
@@ -478,25 +492,6 @@ function initApp() {
       });
     });
   });
-
-  // Top bar "More" popover menu
-  if (moreMenuBtn && morePopover) {
-    moreMenuBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const isHidden = morePopover.classList.toggle("hidden");
-      moreMenuBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
-    });
-    morePopover.addEventListener("click", () => {
-      morePopover.classList.add("hidden");
-      moreMenuBtn.setAttribute("aria-expanded", "false");
-    });
-    document.addEventListener("click", (ev) => {
-      if (!morePopover.contains(ev.target) && ev.target !== moreMenuBtn) {
-        morePopover.classList.add("hidden");
-        moreMenuBtn.setAttribute("aria-expanded", "false");
-      }
-    });
-  }
 
   // Custom file picker label sync
   if (requestsFileInput && requestsFileName) {

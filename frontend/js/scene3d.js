@@ -134,8 +134,11 @@ export function createElevatorScene3D(canvas) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
+  controls.enablePan = true;
+  controls.screenSpacePanning = true;
+  controls.panSpeed = 1.1;
   controls.minDistance = 5;
-  controls.maxDistance = 240;
+  controls.maxDistance = 320;
   controls.target.set(0, 20, 0);
 
   // Clean architectural studio lighting
@@ -464,13 +467,14 @@ export function createElevatorScene3D(canvas) {
     const maxFloor = Number(buildingMeta.max_floor);
     const floorHeight = Number(buildingMeta.floor_height_m ?? 3.5);
     const elevCount = Number(buildingMeta.elevator_count ?? 4);
-    const centerY = ((minFloor + maxFloor + 1) * floorHeight) / 2;
+    const centerY = ((minFloor + maxFloor + 0.5) * floorHeight) / 2;
     const totalHeight = Math.max(8, (maxFloor - minFloor + 1) * floorHeight);
     const totalWidth = Math.max(8, elevCount * SHAFT_SPACING_M + 8);
-    const dist = Math.max(totalHeight * 1.18, totalWidth * 1.35);
+    // Fit full vertical tower height comfortably within 45-deg FOV + toolbar margin
+    const dist = Math.max(totalHeight * 1.62, totalWidth * 1.55);
 
     cameraTransition = {
-      pos: new THREE.Vector3(totalWidth * 0.48, centerY + totalHeight * 0.12, dist),
+      pos: new THREE.Vector3(totalWidth * 0.42, centerY + totalHeight * 0.08, dist),
       target: new THREE.Vector3(0, centerY, 0.8),
       progress: 0,
     };

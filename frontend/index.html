@@ -44,6 +44,7 @@
 
       <div class="toolbar-group toolbar-transport">
         <button id="btn-play-pause" class="btn btn-primary" type="button">Play</button>
+        <button id="btn-step" class="btn" type="button" title="Advance simulation by +1.0s">Step +1s</button>
         <label class="inline-label" for="select-speed">
           Speed
           <select id="select-speed" class="select-compact">
@@ -63,6 +64,7 @@
           Camera
           <select id="select-follow-elevator" class="select-compact">
             <option value="">Overview (Free)</option>
+            <option value="lobby">Lobby View</option>
           </select>
         </label>
         <button id="btn-reset-camera" class="btn" type="button">Reset Camera</button>
@@ -72,27 +74,6 @@
         <span id="badge-active-allocator" class="badge badge-accent" title="Active Allocator">
           smart_dd
         </span>
-
-        <div class="popover-anchor">
-          <button
-            id="btn-more-menu"
-            class="btn"
-            type="button"
-            aria-haspopup="true"
-            aria-expanded="false"
-          >
-            More &#9662;
-          </button>
-          <div id="more-popover" class="popover-menu hidden" role="menu">
-            <button id="btn-step" class="popover-item" type="button" role="menuitem">
-              Step +1s
-            </button>
-            <button id="btn-lobby-view" class="popover-item" type="button" role="menuitem">
-              Lobby View
-            </button>
-          </div>
-        </div>
-
         <button id="btn-toggle-left" class="btn btn-icon" type="button" title="Toggle Controls Drawer">
           Controls
         </button>
@@ -202,7 +183,7 @@
               </button>
             </div>
 
-            <div class="form-grid-3">
+            <div class="form-grid-2">
               <label class="field">
                 <span>Min Fl</span>
                 <input id="cfg-min-floor" type="number" step="1" min="-10" max="0" />
@@ -211,9 +192,16 @@
                 <span>Max Fl</span>
                 <input id="cfg-max-floor" type="number" step="1" min="1" max="100" />
               </label>
+            </div>
+
+            <div class="form-grid-2">
               <label class="field">
                 <span>Elevators</span>
                 <input id="cfg-elev-count" type="number" step="1" min="1" max="16" />
+              </label>
+              <label class="field">
+                <span>Max Capacity</span>
+                <input id="cfg-capacity" type="number" step="1" min="1" max="40" />
               </label>
             </div>
 
@@ -426,6 +414,8 @@
               </button>
               <div id="benchmark-status" class="muted-note"></div>
             </div>
+
+            <div id="benchmark-takeaway" class="benchmark-takeaway hidden" role="status"></div>
 
             <div class="table-wrap">
               <table id="benchmark-table" class="bench-table">

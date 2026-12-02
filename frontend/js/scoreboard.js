@@ -28,6 +28,7 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
   const esp32TelemetryLine = document.getElementById("esp32-telemetry-line");
   const runBenchmarkBtn = document.getElementById("btn-run-benchmark");
   const benchmarkStatus = document.getElementById("benchmark-status");
+  const benchmarkTakeaway = document.getElementById("benchmark-takeaway");
   const benchmarkTbody = document.getElementById("benchmark-tbody");
 
   let registeredAllocators = [];
@@ -85,16 +86,55 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
     if (results.length === 0) {
       benchmarkTbody.innerHTML =
         '<tr><td colspan="5" class="bench-empty">No benchmark results returned.</td></tr>';
+      if (benchmarkTakeaway) {
+        benchmarkTakeaway.classList.add("hidden");
+        benchmarkTakeaway.textContent = "";
+      }
       return;
     }
 
     const bestTotal = Math.min(...results.map((r) => Number(r.avg_total_time_s ?? Infinity)));
     const bestWait = Math.min(...results.map((r) => Number(r.avg_wait_time_s ?? Infinity)));
 
+    const ranked = [...results].sort((a, b) => {
+      const aUnserved = Number(a.unserved_requests || 0);
+      const bUnserved = Number(b.unserved_requests || 0);
+      if (aUnserved !== bUnserved) {
+        return aUnserved - bUnserved;
+      }
+      const aTotal = Number(a.avg_total_time_s ?? Infinity);
+      const bTotal = Number(b.avg_total_time_s ?? Infinity);
+      if (Math.abs(aTotal - bTotal) > 1e-6) {
+        return aTotal - bTotal;
+      }
+      return Number(a.avg_wait_time_s ?? Infinity) - Number(b.avg_wait_time_s ?? Infinity);
+    });
+    const winner = ranked[0];
+    const runnerUp = ranked.length > 1 ? ranked[1] : null;
+
+    if (benchmarkTakeaway && winner) {
+      const winName = winner.algorithm_name || winner.allocator_id || "unknown";
+      const winTotal = Number(winner.avg_total_time_s || 0);
+      const winWait = Number(winner.avg_wait_time_s || 0);
+      const winOverflows = Number(winner.capacity_overflow_count || 0);
+      let gainText = "";
+      if (runnerUp && Number(runnerUp.avg_total_time_s || 0) > winTotal + 1e-6) {
+        const pct = (
+          ((Number(runnerUp.avg_total_time_s) - winTotal) / Number(runnerUp.avg_total_time_s)) *
+          100
+        ).toFixed(1);
+        const runnerName = runnerUp.algorithm_name || runnerUp.allocator_id || "runner-up";
+        gainText = ` (${pct}% faster than ${runnerName})`;
+      }
+      benchmarkTakeaway.textContent = `Winner: ${winName} — ${winTotal.toFixed(2)}s Mean T${gainText}, ${winWait.toFixed(2)}s avg wait, ${winOverflows} overflows.`;
+      benchmarkTakeaway.classList.remove("hidden");
+    }
+
     benchmarkTbody.innerHTML = "";
-    results.forEach((row, index) => {
+    results.forEach((row) => {
+      const isWinner = row === winner;
       const tr = document.createElement("tr");
-      if (index === 0) {
+      if (isWinner) {
         tr.classList.add("bench-best-row");
       }
 
@@ -105,8 +145,9 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
       const overflows = Number(row.capacity_overflow_count || 0);
 
       const tdName = document.createElement("td");
-      tdName.textContent = row.algorithm_name || row.allocator_id || "unknown";
-      tdName.title = `${tdName.textContent} (${Number(row.total_distance_m || 0).toFixed(0)}m)`;
+      const rawName = row.algorithm_name || row.allocator_id || "unknown";
+      tdName.textContent = isWinner ? `\u2605 ${rawName}` : rawName;
+      tdName.title = `${rawName} (${Number(row.total_distance_m || 0).toFixed(0)}m)`;
 
       const tdTotal = document.createElement("td");
       tdTotal.textContent = `${avgTotal.toFixed(2)}s`;
