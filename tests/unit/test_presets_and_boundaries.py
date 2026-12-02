@@ -240,6 +240,18 @@ def test_generator_has_zero_web_hardware_or_upward_imports() -> None:
     )
 
 
+def test_sample_requests_example_matches_small_preset() -> None:
+    from elevator_sim.generator import RequestGenerator, load_requests, requests_to_csv_string
+
+    cfg = SimulationConfig.from_json_file(CONFIGS_DIR / "stress_small_2elev.json")
+    expected_reqs = RequestGenerator(cfg).generate()
+    sample_path = REPO_ROOT / "examples" / "sample_requests.csv"
+
+    loaded = load_requests(sample_path, config=cfg)
+    assert loaded == expected_reqs
+    assert sample_path.read_text(encoding="utf-8") == requests_to_csv_string(expected_reqs)
+
+
 def test_repo_hygiene_markers_present() -> None:
     assert (REPO_ROOT / "src" / "elevator_sim" / "py.typed").is_file()
     assert (REPO_ROOT / ".gitattributes").is_file()
