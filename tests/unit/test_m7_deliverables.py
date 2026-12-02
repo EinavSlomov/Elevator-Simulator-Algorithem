@@ -13,20 +13,44 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 _LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
 
+def _github_heading_slugs(markdown_text: str) -> set[str]:
+    slugs: set[str] = set()
+    counts: dict[str, int] = {}
+    in_fence = False
+    for line in markdown_text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        m = re.match(r"^#{1,6}\s+(.+?)\s*$", stripped)
+        if not m:
+            continue
+        heading = re.sub(r"`([^`]*)`", r"\1", m.group(1)).lower()
+        base = re.sub(r"[^a-z0-9 _-]", "", heading).replace(" ", "-")
+        idx = counts.get(base, 0)
+        counts[base] = idx + 1
+        slugs.add(base if idx == 0 else f"{base}-{idx}")
+    return slugs
+
+
 def test_svg_renderers_handle_zero_and_equal_values_safely() -> None:
     svg1 = render_grouped_bar_svg(
         title="Zero <Test> & Title",
         subtitle="Empty / Equal Metrics",
         categories=["2E", "4E"],
         series=[
-            ("SmartDD", "#38bdf8", [0.0, 0.0]),
-            ("FCFS", "#94a3b8", [0.0, 0.0]),
+            ("SmartDD", "#38bdf8", [0.0, float("inf")]),
+            ("FCFS", "#94a3b8", [0.0, float("nan")]),
         ],
         y_label="Seconds (s)",
     )
     root1 = ET.fromstring(svg1)
     assert root1.tag.endswith("svg")
     assert "\r\n" not in svg1
+    assert "inf" not in svg1.lower()
+    assert "nan" not in svg1.lower()
 
     svg2 = render_stacked_latency_svg(
         title="Zero Breakdown",
@@ -35,14 +59,16 @@ def test_svg_renderers_handle_zero_and_equal_values_safely() -> None:
             {
                 "label": "SmartDD",
                 "avg_wait_time_s": 0.0,
-                "avg_ride_time_s": 0.0,
-                "p95_total_time_s": 0.0,
+                "avg_ride_time_s": float("nan"),
+                "p95_total_time_s": float("inf"),
             }
         ],
     )
     root2 = ET.fromstring(svg2)
     assert root2.tag.endswith("svg")
     assert "\r\n" not in svg2
+    assert "inf" not in svg2.lower()
+    assert "nan" not in svg2.lower()
 
 
 def test_generate_m7_benchmarks_quick_mode_creates_valid_json_and_svgs(
@@ -111,15 +137,19 @@ def test_markdown_deliverables_have_valid_local_links_and_no_stale_planned_marke
                 continue
             for match in _LINK_RE.finditer(line):
                 target = match.group(1).strip()
-                if target.startswith(("http://", "https://", "mailto:", "#")):
+                if target.startswith(("http://", "https://", "mailto:")):
                     continue
-                rel_path = target.split("#", 1)[0]
-                if not rel_path:
-                    continue
-                resolved = (md_path.parent / rel_path).resolve()
+                rel_path, _, fragment = target.partition("#")
+                resolved = md_path if not rel_path else (md_path.parent / rel_path).resolve()
                 assert resolved.exists(), (
                     f"Broken local link {target!r} in {md_path.relative_to(REPO_ROOT)}"
                 )
+                if fragment and resolved.suffix.lower() == ".md":
+                    slugs = _github_heading_slugs(resolved.read_text(encoding="utf-8"))
+                    assert fragment in slugs, (
+                        f"Broken anchor #{fragment} in {target!r} "
+                        f"(from {md_path.relative_to(REPO_ROOT)})"
+                    )
 
 
 def test_all_12_ex3_items_traceable_and_mermaid_fences_balanced() -> None:
