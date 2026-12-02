@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import io
 import json
+import re
 import time
+import zipfile
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -221,6 +224,28 @@ def create_app(
             media_type="application/json; charset=utf-8",
             headers={
                 "Content-Disposition": 'attachment; filename="simulation_config.json"'
+            },
+        )
+
+    @app.get("/api/export/bundle")
+    async def export_bundle(name: str = "simulation_run") -> Response:
+        safe_slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", name.strip()).strip("_") or "simulation_run"
+        config_json = await active_session.export_config_json()
+        requests_payload = await active_session.export_requests_dict()
+        requests_json = json.dumps(requests_payload, indent=2, ensure_ascii=False) + "\n"
+        item10_csv = await active_session.export_item10_csv()
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("simulation_config.json", config_json.encode("utf-8"))
+            zf.writestr("requests.json", requests_json.encode("utf-8"))
+            zf.writestr("elevator_item10_log.csv", item10_csv.encode("utf-8"))
+
+        return Response(
+            content=buf.getvalue(),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_slug}_bundle.zip"'
             },
         )
 

@@ -100,6 +100,7 @@ function initApp() {
   const cfgMaxFloor = document.getElementById("cfg-max-floor");
   const cfgElevCount = document.getElementById("cfg-elev-count");
   const cfgCapacity = document.getElementById("cfg-capacity");
+  const cfgSimName = document.getElementById("cfg-sim-name");
   const cfgProfile = document.getElementById("cfg-profile");
   const cfgDifficulty = document.getElementById("cfg-difficulty");
   const cfgDuration = document.getElementById("cfg-duration");
@@ -125,6 +126,35 @@ function initApp() {
   const fleetStatusList = document.getElementById("fleet-status-list");
   const eventTicker = document.getElementById("event-ticker");
   const requestsFileName = document.getElementById("requests-file-name");
+  const downloadBundleBtn = document.getElementById("btn-download-bundle");
+  const bundleSimLabel = document.getElementById("bundle-sim-label");
+
+  const PRESET_SIM_NAMES = {
+    small: "Sim - Small (2E)",
+    default: "Sim - Default (4E)",
+    heavy: "Sim - Heavy (6E)",
+  };
+
+  function slugifySimName(name) {
+    return (name || "simulation_run").trim().replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "simulation_run";
+  }
+
+  function syncBundleLink() {
+    const simName = (cfgSimName && cfgSimName.value.trim()) || "Sim 1 - Default Tower";
+    const slug = slugifySimName(simName);
+    if (downloadBundleBtn) {
+      downloadBundleBtn.href = `/api/export/bundle?name=${encodeURIComponent(simName)}`;
+      downloadBundleBtn.download = `${slug}_bundle.zip`;
+    }
+    if (bundleSimLabel) {
+      bundleSimLabel.textContent = simName;
+    }
+  }
+
+  if (cfgSimName) {
+    cfgSimName.addEventListener("input", syncBundleLink);
+    syncBundleLink();
+  }
 
   let ws = null;
   let reconnectDelayMs = 500;
@@ -173,6 +203,20 @@ function initApp() {
       activeAllocatorBadge.textContent = `${info.name}`;
     },
     onNotifyError: showToast,
+    getRunContext: () => ({
+      simName: (cfgSimName && cfgSimName.value.trim()) || "Sim 1 - Default Tower",
+      scenarioProfile: currentConfig
+        ? `${currentConfig.traffic?.profile || "stress_wave"} (${currentConfig.traffic?.difficulty || "heavy"}, ${currentConfig.elevators?.count || 4}E)`
+        : `${cfgProfile.value} (${cfgDifficulty.value}, ${cfgElevCount.value}E)`,
+      currentConfig: currentConfig ? structuredClone(currentConfig) : null,
+    }),
+    presets: CANONICAL_PRESETS,
+    presetNames: PRESET_SIM_NAMES,
+    onConfigRestored: (cfg) => {
+      if (cfg) {
+        populateConfigControls(cfg);
+      }
+    },
   });
 
   function populateConfigControls(cfg) {
@@ -532,6 +576,10 @@ function initApp() {
         return;
       }
       const nextCfg = structuredClone(preset);
+      if (cfgSimName && PRESET_SIM_NAMES[key]) {
+        cfgSimName.value = PRESET_SIM_NAMES[key];
+        syncBundleLink();
+      }
       populateConfigControls(nextCfg);
       await applyConfigPayload(nextCfg);
     });

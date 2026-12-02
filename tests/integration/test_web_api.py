@@ -297,3 +297,23 @@ def test_esp32_rest_registration_benchmark_and_ws_telemetry() -> None:
         server.shutdown()
         server.server_close()
 
+
+def test_export_bundle_zip_contains_all_run_artifacts() -> None:
+    import io
+    import zipfile
+
+    with _make_client() as client:
+        resp = client.get("/api/export/bundle?name=Sim%201%20-%20Morning%20Peak")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "application/zip"
+        assert "Sim_1_-_Morning_Peak_bundle.zip" in resp.headers["content-disposition"]
+        with zipfile.ZipFile(io.BytesIO(resp.content), "r") as zf:
+            names = set(zf.namelist())
+            assert names == {
+                "simulation_config.json",
+                "requests.json",
+                "elevator_item10_log.csv",
+            }
+            assert json.loads(zf.read("simulation_config.json").decode("utf-8"))["schema_version"]
+
+

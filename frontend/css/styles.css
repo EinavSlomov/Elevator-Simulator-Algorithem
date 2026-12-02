@@ -465,6 +465,18 @@ textarea:focus {
   border-bottom-color: var(--accent);
 }
 
+.tab-count-pill {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
 .tab-pane {
   display: none;
 }
@@ -748,7 +760,104 @@ textarea:focus {
   white-space: nowrap;
 }
 
-/* Benchmark Table */
+/* Benchmark Table & Multi-Runner */
+.benchmark-runner-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+}
+
+.algo-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.algo-check-row {
+  display: grid;
+  grid-template-columns: auto 1fr 1.1fr;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.algo-check-id {
+  color: var(--text-secondary);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.algo-label-input {
+  padding: 3px 6px !important;
+  font-size: 11px !important;
+}
+
+.batch-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.history-toolbar {
+  display: flex;
+  gap: 6px;
+}
+
+.history-toolbar .btn {
+  flex: 1;
+}
+
+.history-table-wrap {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.history-table th:first-child,
+.history-table td:first-child,
+.history-table th:last-child,
+.history-table td:last-child {
+  text-align: center;
+  max-width: none;
+}
+
+.row-del-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.row-del-btn:hover {
+  color: var(--danger);
+}
+
 .benchmark-actions {
   display: flex;
   flex-direction: column;

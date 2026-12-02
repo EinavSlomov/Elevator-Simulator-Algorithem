@@ -78,7 +78,7 @@
           Controls
         </button>
         <button id="btn-toggle-right" class="btn btn-icon" type="button" title="Toggle Data &amp; Benchmarks Drawer">
-          Data &amp; Logs
+          Data &amp; Exports
         </button>
       </div>
     </header>
@@ -170,6 +170,11 @@
               <h3>Building &amp; Traffic</h3>
               <span id="requests-count-badge" class="hint-chip">0 reqs</span>
             </div>
+
+            <label class="field">
+              <span>Simulation Name</span>
+              <input id="cfg-sim-name" type="text" value="Sim 1 - Default Tower" placeholder="e.g. Sim 1 - Morning Peak" />
+            </label>
 
             <div class="preset-row">
               <button class="btn btn-mini preset-btn" data-preset="small" type="button">
@@ -317,7 +322,7 @@
           data-drawer="right"
           data-tab="logs"
         >
-          Logs &amp; Exports
+          Comparisons &amp; Exports <span id="saved-runs-badge" class="tab-count-pill">0</span>
         </button>
       </div>
 
@@ -408,9 +413,33 @@
               <div id="plugin-error-box" class="inline-error hidden"></div>
             </div>
 
+            <div class="benchmark-runner-box">
+              <div class="panel-title-row">
+                <span class="field-label-inline">Algorithms &amp; Labels</span>
+                <span class="muted-note">Select &amp; label</span>
+              </div>
+              <div id="benchmark-algo-list" class="algo-check-list"></div>
+
+              <div class="runner-mode-row">
+                <label class="field">
+                  <span>Run Target</span>
+                  <select id="benchmark-run-mode">
+                    <option value="current" selected>Current Simulation</option>
+                    <option value="batch">Batch Presets</option>
+                  </select>
+                </label>
+              </div>
+
+              <div id="benchmark-batch-presets" class="batch-preset-row hidden">
+                <label class="check-chip"><input type="checkbox" value="small" checked /> Small (2E)</label>
+                <label class="check-chip"><input type="checkbox" value="default" checked /> Default (4E)</label>
+                <label class="check-chip"><input type="checkbox" value="heavy" checked /> Heavy (6E)</label>
+              </div>
+            </div>
+
             <div class="benchmark-actions">
               <button id="btn-run-benchmark" class="btn btn-primary btn-block" type="button">
-                Run Instant Benchmark (All Algorithms)
+                Run Benchmark &amp; Save
               </button>
               <div id="benchmark-status" class="muted-note"></div>
             </div>
@@ -483,27 +512,101 @@
           </section>
         </div>
 
-        <!-- Tab 3: Logs & Exports -->
+        <!-- Tab 3: Comparisons & Exports -->
         <div class="tab-pane" data-drawer="right" data-tab-pane="logs">
           <section class="panel-card">
             <div class="panel-title-row">
-              <h3>Recent Events &amp; Exports</h3>
+              <h3>Current Run Bundle</h3>
+              <span id="bundle-sim-label" class="hint-chip">Sim 1</span>
             </div>
 
-            <ul id="event-ticker" class="event-ticker"></ul>
+            <a
+              id="btn-download-bundle"
+              class="btn btn-primary btn-block"
+              href="/api/export/bundle?name=Sim_1_-_Default_Tower"
+              download="Sim_1_-_Default_Tower_bundle.zip"
+            >
+              Download Current Run Bundle (.zip)
+            </a>
 
-            <div class="export-row">
-              <a id="btn-export-config" class="btn btn-mini" href="/api/export/config" download="simulation_config.json">
-                Config JSON
-              </a>
-              <a id="btn-export-requests" class="btn btn-mini" href="/api/export/requests" download="requests.json">
-                Requests JSON
-              </a>
-              <a id="btn-export-log" class="btn btn-mini" href="/api/export/log" download="elevator_item10_log.csv">
-                Item 10 CSV
-              </a>
+            <details class="accordion">
+              <summary class="accordion-summary">Individual Files</summary>
+              <div class="accordion-body">
+                <div class="export-row">
+                  <a id="btn-export-config" class="btn btn-mini" href="/api/export/config" download="simulation_config.json">
+                    Config JSON
+                  </a>
+                  <a id="btn-export-requests" class="btn btn-mini" href="/api/export/requests" download="requests.json">
+                    Requests JSON
+                  </a>
+                  <a id="btn-export-log" class="btn btn-mini" href="/api/export/log" download="elevator_item10_log.csv">
+                    Item 10 CSV
+                  </a>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h3>Saved Runs &amp; Comparison History</h3>
+              <span id="history-selected-count" class="hint-chip">0 selected</span>
+            </div>
+
+            <div class="form-grid-2">
+              <input id="history-filter-sim" type="text" placeholder="Filter by Sim Name..." />
+              <input id="history-filter-algo" type="text" placeholder="Filter by Algo / Label..." />
+            </div>
+
+            <div class="history-toolbar">
+              <button id="btn-history-select-all" class="btn btn-mini" type="button">Select All</button>
+              <button id="btn-history-deselect-all" class="btn btn-mini" type="button">Deselect All</button>
+              <button id="btn-history-clear" class="btn btn-mini btn-warn" type="button">Clear History</button>
+            </div>
+
+            <div class="table-wrap history-table-wrap">
+              <table id="history-table" class="bench-table history-table">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>Sim</th>
+                    <th>Profile</th>
+                    <th>Algo</th>
+                    <th>Label</th>
+                    <th>Mean T</th>
+                    <th>Wait</th>
+                    <th>P95 W</th>
+                    <th>Empty(m)</th>
+                    <th>Stops</th>
+                    <th>R</th>
+                    <th>O</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="history-tbody">
+                  <tr>
+                    <td colspan="13" class="bench-empty">Run a benchmark to save runs here.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="form-grid-2">
+              <button id="btn-export-selected-csv" class="btn btn-mini btn-accent" type="button" disabled>
+                Export Selected CSV
+              </button>
+              <button id="btn-export-selected-json" class="btn btn-mini" type="button" disabled>
+                Export Selected JSON
+              </button>
             </div>
           </section>
+
+          <details class="accordion">
+            <summary class="accordion-summary">Live Event Log</summary>
+            <div class="accordion-body">
+              <ul id="event-ticker" class="event-ticker"></ul>
+            </div>
+          </details>
         </div>
       </div>
     </aside>
