@@ -163,8 +163,21 @@ def decode_allocation_response(
         if math.isfinite(val) and val >= 0.0:
             device_us = val
 
+    heap_free_raw = data.get("heap_free")
+    heap_free: int | None = None
+    if (
+        heap_free_raw is not None
+        and not isinstance(heap_free_raw, bool)
+        and isinstance(heap_free_raw, int)
+        and heap_free_raw >= 0
+    ):
+        heap_free = heap_free_raw
+
     decision = AllocationDecision(
         elevator_id=elevator_id,
         stop_queue_override=stop_override,
     )
-    return decision, {"algo": algo, "device_us": device_us}
+    meta: dict[str, Any] = {"algo": algo, "device_us": device_us}
+    if heap_free is not None:
+        meta["heap_free"] = heap_free
+    return decision, meta

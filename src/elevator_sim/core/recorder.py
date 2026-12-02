@@ -78,6 +78,11 @@ class BenchmarkResult:
     capacity_overflow_count: int
     compute_time_ms: float
     warnings_count: int
+    in_flight_requests: int = 0
+    unserved_boarded_count: int = 0
+    empty_distance_m: float = 0.0
+    empty_stops: int = 0
+    hardware_telemetry: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert benchmark metrics into a JSON-serializable dictionary."""
@@ -87,7 +92,8 @@ class BenchmarkResult:
 class SimulationRecorder:
     """Collects call/stop events, warnings, and produces Item 10 logs and metrics."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, record_boarding_events: bool = True) -> None:
+        self.record_boarding_events: bool = record_boarding_events
         self.call_events: list[CallEvent] = []
         self.stop_events: list[StopEvent] = []
         self.warnings: list[str] = []
@@ -99,7 +105,9 @@ class SimulationRecorder:
         self.warnings.clear()
 
     def record_call_event(self, event: CallEvent) -> None:
-        """Record a call lifecycle event (CALL, BOARD, ALIGHT)."""
+        """Record a call lifecycle event (CALL, and optionally BOARD/ALIGHT)."""
+        if not self.record_boarding_events and event.event_type is not CallEventType.CALL:
+            return
         self.call_events.append(event)
 
     def record_stop_event(self, event: StopEvent) -> None:
@@ -118,10 +126,13 @@ class SimulationRecorder:
         algorithm_version: str,
         sim_duration_s: float,
         compute_time_ms: float,
+        hardware_telemetry: dict[str, Any] | None = None,
     ) -> BenchmarkResult:
         """Compute aggregate wait/ride/total metrics and fleet telemetry."""
         completed = [req for req in requests if req.state is CallState.COMPLETED]
         unserved = [req for req in requests if req.state is CallState.UNSERVED]
+        in_flight_count = len(requests) - len(completed) - len(unserved)
+        unserved_boarded = sum(1 for req in unserved if req.pickup_time is not None)
 
         wait_times = sorted(
             req.wait_time for req in completed if req.wait_time is not None
@@ -165,6 +176,11 @@ class SimulationRecorder:
             capacity_overflow_count=sum(e.capacity_overflow_count for e in building.elevators),
             compute_time_ms=compute_time_ms,
             warnings_count=len(self.warnings),
+            in_flight_requests=in_flight_count,
+            unserved_boarded_count=unserved_boarded,
+            empty_distance_m=sum(e.empty_distance_m for e in building.elevators),
+            empty_stops=sum(e.empty_stops for e in building.elevators),
+            hardware_telemetry=hardware_telemetry,
         )
 
     def to_item10_csv_string(self) -> str:

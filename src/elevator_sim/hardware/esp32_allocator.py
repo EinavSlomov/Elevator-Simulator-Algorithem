@@ -180,6 +180,7 @@ class ESP32Allocator(Allocator):
             rtt_ms,
             algo=meta.get("algo"),
             device_us=meta.get("device_us"),
+            heap_free=meta.get("heap_free"),
         )
         return decision
 

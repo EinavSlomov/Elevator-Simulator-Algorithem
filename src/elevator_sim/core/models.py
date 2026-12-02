@@ -196,6 +196,7 @@ class CallRequest:
             if self.pickup_time is None:
                 raise ValueError("dropoff_time cannot be set when pickup_time is None")
             _require_finite_number("dropoff_time", self.dropoff_time, min_value=self.pickup_time)
+        object.__setattr__(self, "state", CallState(self.state))
 
     @property
     def direction(self) -> Direction:

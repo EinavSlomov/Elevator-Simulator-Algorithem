@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
 from elevator_sim.core.config import BuildingConfig, DoorsConfig, ElevatorsConfig
@@ -62,7 +63,9 @@ class Elevator:
         self.assigned_waiting: list[CallRequest] = []
 
         self.total_distance_m: float = 0.0
+        self.empty_distance_m: float = 0.0
         self.total_stops: int = 0
+        self.empty_stops: int = 0
         self.total_door_reopens: int = 0
         self.capacity_overflow_count: int = 0
 
@@ -76,6 +79,22 @@ class Elevator:
         self._deferred_ids: set[int] = set()
         self._has_custom_stop_override: bool = False
         self._standalone_calls: list[tuple[int, int]] = []
+
+    @property
+    def stop_departure_dir(self) -> Direction:
+        """Read-only departure direction locked for the current door stop."""
+        return self._stop_departure_dir
+
+    @property
+    def deferred_ids(self) -> frozenset[int]:
+        """Read-only set of request IDs deferred at the current stop."""
+        return frozenset(self._deferred_ids)
+
+    def _record_distance(self, delta_m: float) -> None:
+        """Accumulate total distance and empty-car distance when onboard is empty."""
+        self.total_distance_m += delta_m
+        if not self.onboard:
+            self.empty_distance_m += delta_m
 
     def nearest_floor(self) -> int:
         """Return the closest valid floor index to current vertical position_m."""
@@ -194,43 +213,74 @@ class Elevator:
                 leg2.append(req.target)
 
         for req in self.assigned_waiting:
-            if req.id in self._deferred_ids or (defer_current_floor and req.src == cur_floor):
-                if req.direction == sweep_dir:
-                    leg3.extend([req.src, req.target])
-                else:
-                    leg2.extend([req.src, req.target])
-                continue
-
-            at_same_door_floor = at_door_stop and req.src == cur_floor
-            reachable_in_leg1 = at_same_door_floor or self._is_in_current_sweep(
-                req.src, sweep_dir, allow_current=True
+            force_defer = req.id in self._deferred_ids or (
+                defer_current_floor and req.src == cur_floor
             )
-            if req.direction == sweep_dir and reachable_in_leg1:
-                if not at_same_door_floor:
-                    leg1.append(req.src)
-                leg1.append(req.target)
-            elif req.direction != sweep_dir:
-                leg2.extend([req.src, req.target])
-            else:
-                leg3.extend([req.src, req.target])
+            self._place_call_into_legs(
+                req.src,
+                req.target,
+                req.direction,
+                at_door_stop=at_door_stop,
+                cur_floor=cur_floor,
+                sweep_dir=sweep_dir,
+                leg1=leg1,
+                leg2=leg2,
+                leg3=leg3,
+                force_defer=force_defer,
+            )
 
         for src, target in self._standalone_calls:
             call_dir = Direction.UP if target > src else Direction.DOWN
-            at_same_door_floor = at_door_stop and src == cur_floor
-            reachable_in_leg1 = at_same_door_floor or self._is_in_current_sweep(
-                src, sweep_dir, allow_current=True
+            self._place_call_into_legs(
+                src,
+                target,
+                call_dir,
+                at_door_stop=at_door_stop,
+                cur_floor=cur_floor,
+                sweep_dir=sweep_dir,
+                leg1=leg1,
+                leg2=leg2,
+                leg3=leg3,
+                force_defer=False,
             )
-            if call_dir == sweep_dir and reachable_in_leg1:
-                if not at_same_door_floor:
-                    leg1.append(src)
-                leg1.append(target)
-            elif call_dir != sweep_dir:
-                leg2.extend([src, target])
-            else:
-                leg3.extend([src, target])
 
         ordered = self._sort_legs(sweep_dir, leg1, leg2, leg3)
         self.stop_queue = _compress_consecutive(ordered)
+
+    def _place_call_into_legs(
+        self,
+        src: int,
+        target: int,
+        call_dir: Direction,
+        *,
+        at_door_stop: bool,
+        cur_floor: int,
+        sweep_dir: Direction,
+        leg1: list[int],
+        leg2: list[int],
+        leg3: list[int],
+        force_defer: bool,
+    ) -> None:
+        """Route one (src, target) pair into LOOK Leg 1, Leg 2, or Leg 3."""
+        if force_defer:
+            if call_dir == sweep_dir:
+                leg3.extend([src, target])
+            else:
+                leg2.extend([src, target])
+            return
+
+        at_same_door_floor = at_door_stop and src == cur_floor
+        reachable_in_leg1 = at_same_door_floor or self._is_in_current_sweep(
+            src, sweep_dir, allow_current=True
+        )
+        if call_dir == sweep_dir and reachable_in_leg1:
+            if not at_same_door_floor:
+                leg1.append(src)
+            leg1.append(target)
+        elif call_dir != sweep_dir:
+            leg2.extend([src, target])
+        else:
+            leg3.extend([src, target])
 
     def _active_sweep_direction(self, default_target: int | None = None) -> Direction:
         """Determine the primary sweep direction for Leg 1 of LOOK routing."""
@@ -309,6 +359,13 @@ class Elevator:
         doors_cfg: DoorsConfig,
     ) -> list[StopEvent | CallEvent]:
         """Advance elevator kinematics and dynamic door physics by ``dt`` seconds."""
+        if (
+            isinstance(dt, bool)
+            or not isinstance(dt, (int, float))
+            or not math.isfinite(dt)
+            or dt <= 0.0
+        ):
+            raise ValueError(f"dt must be a finite number > 0, got {dt!r}")
         if self.state is ElevatorState.IDLE:
             if not self.stop_queue:
                 self.direction = Direction.IDLE
@@ -368,7 +425,7 @@ class Elevator:
             new_v = -sign * speed_after
             self.position_m = prev_pos + 0.5 * (prev_v + new_v) * dt
             self.velocity_mps = new_v
-            self.total_distance_m += abs(self.position_m - prev_pos)
+            self._record_distance(abs(self.position_m - prev_pos))
             return
 
         d_stop = self.braking_distance_m()
@@ -386,27 +443,28 @@ class Elevator:
             new_v = sign * speed_after
             new_pos = prev_pos + 0.5 * (prev_v + new_v) * dt
 
-            if (target_m - new_pos) * sign <= _POSITION_EPS_M or (
-                speed_after == 0.0 and abs(target_m - new_pos) <= 0.05
-            ):
+            if (
+                (target_m - new_pos) * sign <= _POSITION_EPS_M
+                and abs(new_v) <= max(a_applied * dt + 0.05, 0.95)
+            ) or (speed_after == 0.0 and abs(target_m - new_pos) <= 0.05):
                 self._arrive_at_stop(target_m, doors_cfg)
                 return
 
             self.position_m = new_pos
             self.velocity_mps = new_v
-            self.total_distance_m += abs(new_pos - prev_pos)
+            self._record_distance(abs(new_pos - prev_pos))
             return
 
         if abs(prev_v) < v_max - 1e-9:
             self.state = ElevatorState.ACCELERATING
             new_v = sign * v_accel
             new_pos = prev_pos + 0.5 * (prev_v + new_v) * dt
-            if (target_m - new_pos) * sign <= _POSITION_EPS_M:
+            if (target_m - new_pos) * sign <= _POSITION_EPS_M and abs(new_v) <= a_max * dt + 0.05:
                 self._arrive_at_stop(target_m, doors_cfg)
                 return
             self.position_m = new_pos
             self.velocity_mps = new_v
-            self.total_distance_m += abs(new_pos - prev_pos)
+            self._record_distance(abs(new_pos - prev_pos))
             if abs(new_v) >= v_max - 1e-9:
                 self.state = ElevatorState.CRUISING
             return
@@ -414,21 +472,23 @@ class Elevator:
         self.state = ElevatorState.CRUISING
         new_v = sign * v_max
         new_pos = prev_pos + new_v * dt
-        if (target_m - new_pos) * sign <= _POSITION_EPS_M:
+        if (target_m - new_pos) * sign <= _POSITION_EPS_M and abs(new_v) <= a_max * dt + 0.05:
             self._arrive_at_stop(target_m, doors_cfg)
             return
         self.position_m = new_pos
         self.velocity_mps = new_v
-        self.total_distance_m += abs(new_pos - prev_pos)
+        self._record_distance(abs(new_pos - prev_pos))
 
     def _arrive_at_stop(self, target_m: float, doors_cfg: DoorsConfig) -> None:
         """Snap cabin to stop floor and initiate DOORS_OPENING."""
-        self.total_distance_m += abs(target_m - self.position_m)
+        self._record_distance(abs(target_m - self.position_m))
         self.position_m = target_m
         self.velocity_mps = 0.0
         if self.stop_queue:
             self.stop_queue.pop(0)
         self.total_stops += 1
+        if not self.onboard:
+            self.empty_stops += 1
         self.door_reopen_count_this_stop = 0
         self.door_obstructed = False
         self._stop_departure_dir = Direction.IDLE
@@ -610,7 +670,11 @@ class Elevator:
         # Ensure remaining waiting calls stay directionally serviceable; else revert to LOOK.
         if self._has_custom_stop_override:
             valid_override = all(
-                self._has_directional_pair(self.stop_queue, req)
+                self.has_directional_pair(
+                    self.stop_queue,
+                    req,
+                    min_start_idx=1 if req.src == cur_floor else 0,
+                )
                 for req in self.assigned_waiting
             )
             if not valid_override:
@@ -647,10 +711,15 @@ class Elevator:
         return [stop_event]
 
     @staticmethod
-    def _has_directional_pair(queue: Sequence[int], req: CallRequest) -> bool:
+    def has_directional_pair(
+        queue: Sequence[int],
+        req: CallRequest,
+        *,
+        min_start_idx: int = 0,
+    ) -> bool:
         """Return True if queue visits src departing in req.direction before target."""
         want_up = req.direction == Direction.UP
-        for idx in range(len(queue) - 1):
+        for idx in range(min_start_idx, len(queue) - 1):
             if queue[idx] == req.src and (queue[idx + 1] > req.src) == want_up:
                 if req.target in queue[idx + 1 :]:
                     return True
@@ -673,19 +742,21 @@ class Elevator:
             return Direction.UP if self.stop_queue[0] > cur_floor else Direction.DOWN
 
         if self.onboard:
-            ahead = [
-                req
-                for req in self.onboard
-                if (
-                    req.target > cur_floor
-                    if self.direction == Direction.UP
-                    else req.target < cur_floor
-                )
-            ]
-            if ahead:
-                return self.direction
-            first_onboard = self.onboard[0]
-            return Direction.UP if first_onboard.target > cur_floor else Direction.DOWN
+            if self.direction in (Direction.UP, Direction.DOWN):
+                ahead = [
+                    req
+                    for req in self.onboard
+                    if (
+                        req.target > cur_floor
+                        if self.direction == Direction.UP
+                        else req.target < cur_floor
+                    )
+                ]
+                if ahead:
+                    return self.direction
+            continuing = next((req for req in self.onboard if req.target != cur_floor), None)
+            if continuing is not None:
+                return Direction.UP if continuing.target > cur_floor else Direction.DOWN
 
         at_floor = sorted(
             (
@@ -730,12 +801,16 @@ class Elevator:
                     self._stop_departure_dir = req.direction
                 self.assigned_waiting.remove(req)
                 self.onboard.append(req)
-                req.pickup_time = event_time
+                min_board_time = (
+                    req.assignment_time if req.assignment_time is not None else req.call_time
+                )
+                board_time = max(event_time, min_board_time, req.call_time)
+                req.pickup_time = board_time
                 req.state = CallState.ONBOARD
                 events.append(
                     CallEvent(
                         event_type=CallEventType.BOARD,
-                        time_s=event_time,
+                        time_s=board_time,
                         request_id=req.id,
                         elevator_id=self.id,
                         src=req.src,

@@ -145,6 +145,7 @@ String process_json_command(const char* raw_json, size_t len) {
   resp_doc["stop_queue_override"] = nullptr;
   resp_doc["algo"] = "esp32_smart_dd";
   resp_doc["device_us"] = elapsed_us;
+  resp_doc["heap_free"] = ESP.getFreeHeap();
 
   String out;
   serializeJson(resp_doc, out);

@@ -47,7 +47,7 @@ class BuildingConfig(StrictConfigModel):
     name: str = Field(default="Ariel Smart Tower", min_length=1)
     min_floor: StrictInt = 0
     max_floor: StrictInt = 14
-    floor_height_m: float = Field(default=3.5, gt=0.0)
+    floor_height_m: float = Field(default=3.5, ge=1.0)
     lobby_floor: StrictInt = 0
 
     @model_validator(mode="after")

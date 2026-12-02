@@ -56,6 +56,8 @@ class HardwareTelemetry:
     last_error: str | None = None
     last_device_algo: str | None = None
     last_device_us: float | None = None
+    last_heap_free: int | None = None
+    min_heap_free: int | None = None
     rtt_samples_ms: list[float] = field(default_factory=list)
 
     def reset(self) -> None:
@@ -73,6 +75,8 @@ class HardwareTelemetry:
         self.last_error = None
         self.last_device_algo = None
         self.last_device_us = None
+        self.last_heap_free = None
+        self.min_heap_free = None
         self.rtt_samples_ms.clear()
 
     def record_hit(
@@ -81,6 +85,7 @@ class HardwareTelemetry:
         *,
         algo: str | None = None,
         device_us: float | None = None,
+        heap_free: int | None = None,
     ) -> None:
         """Record a successful hardware decision and reset failure streak."""
         self.total_calls += 1
@@ -93,6 +98,10 @@ class HardwareTelemetry:
             self.last_device_algo = algo
         if device_us is not None:
             self.last_device_us = device_us
+        if heap_free is not None:
+            self.last_heap_free = heap_free
+            if self.min_heap_free is None or heap_free < self.min_heap_free:
+                self.min_heap_free = heap_free
 
     def record_fallback(self, kind: str, reason: str) -> None:
         """Record a hardware fallback event by failure category."""
@@ -135,6 +144,8 @@ class HardwareTelemetry:
             "last_error": self.last_error,
             "last_device_algo": self.last_device_algo,
             "last_device_us": self.last_device_us,
+            "last_heap_free": self.last_heap_free,
+            "min_heap_free": self.min_heap_free,
         }
 
 

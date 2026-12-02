@@ -84,6 +84,8 @@ def validate_stop_queue_override(
             )
 
     cur_floor = elevator.nearest_floor()
+    # DOORS_CLOSING is conservatively treated as closed here because reopen budget
+    # is not passed into this validator; overrides during closing must preserve a return pair.
     at_open_door = elevator.state in {ElevatorState.DOORS_OPENING, ElevatorState.BOARDING}
 
     for req in elevator.onboard:
@@ -109,7 +111,7 @@ def validate_stop_queue_override(
         elevator.current_weight_kg() - alighting_kg
     )
 
-    effective_dep_dir = elevator._stop_departure_dir
+    effective_dep_dir = elevator.stop_departure_dir
     if at_open_door and effective_dep_dir == Direction.IDLE:
         non_alighting = [req for req in elevator.onboard if req.target != cur_floor]
         if floors and floors[0] != cur_floor:
@@ -124,6 +126,7 @@ def validate_stop_queue_override(
         waiting_obligations.append(new_request)
     waiting_obligations.sort(key=lambda r: (r.call_time, r.id))
 
+    deferred_ids = elevator.deferred_ids
     for req in waiting_obligations:
         fits_now = req.passenger_count <= rem_pax and req.weight_kg <= rem_kg + 1e-9
         same_dir_or_unset = (
@@ -132,7 +135,7 @@ def validate_stop_queue_override(
         can_board_now = (
             at_open_door
             and cur_floor == req.src
-            and req.id not in elevator._deferred_ids
+            and req.id not in deferred_ids
             and same_dir_or_unset
             and fits_now
         )
@@ -145,19 +148,10 @@ def validate_stop_queue_override(
                 return False, f"override omits target {req.target} for boarding request {req.id}"
             continue
 
-        want_up = req.direction == Direction.UP
-        has_src = False
-        has_valid_pair = False
-        for idx, fl in enumerate(floors):
-            if fl == req.src:
-                has_src = True
-                if idx < len(floors) - 1 and (floors[idx + 1] > req.src) == want_up:
-                    if req.target in floors[idx + 1 :]:
-                        has_valid_pair = True
-                        break
-        if not has_src:
+        min_idx = 1 if (at_open_door and req.src == cur_floor) else 0
+        if req.src not in floors[min_idx:]:
             return False, f"override omits waiting pickup floor {req.src} for request {req.id}"
-        if not has_valid_pair:
+        if not Elevator.has_directional_pair(floors, req, min_start_idx=min_idx):
             return False, (
                 f"override must depart pickup {req.src} in {req.direction.name} direction "
                 f"before visiting target {req.target} for request {req.id}"
@@ -202,8 +196,21 @@ class SimulationEngine:
         self._pending_heap: list[tuple[float, int, CallRequest]] = []
         self._max_call_time: float = 0.0
         self._next_request_id: int = 1
+        self._timed_out: bool = False
+
+        on_tick_fn = getattr(type(self.allocator), "on_tick", None)
+        code = getattr(on_tick_fn, "__code__", None)
+        self._has_on_tick: bool = bool(
+            on_tick_fn is not None
+            and (code is None or code.co_names or code.co_freevars or len(code.co_code) > 6)
+        )
 
         self.reset()
+
+    @property
+    def all_requests(self) -> tuple[CallRequest, ...]:
+        """Read-only tuple of all scheduled and live-injected requests."""
+        return tuple(self._all_requests)
 
     def _validate_requests_batch(self, requests: Sequence[CallRequest]) -> None:
         """Verify unique request IDs and building constraints before activating requests."""
@@ -238,6 +245,7 @@ class SimulationEngine:
         self.current_time_s = 0.0
         self.tick_count = 0
         self.is_finished = False
+        self._timed_out = False
         self.recent_events.clear()
 
         self._all_requests = instantiated
@@ -259,6 +267,8 @@ class SimulationEngine:
         weight_kg: float | None = None,
     ) -> CallRequest:
         """Schedule and immediately allocate a live Destination Dispatch call at current_time_s."""
+        if self._timed_out:
+            raise RuntimeError("Cannot inject live call after simulation drain timeout")
         resolved_weight = (
             weight_kg
             if weight_kg is not None
@@ -306,13 +316,14 @@ class SimulationEngine:
 
         self.building.add_waiting_request(req)
         elevator = self.building.get_elevator(decision.elevator_id)
+        dispatch_time = max(self.current_time_s, req.call_time)
         req.assigned_elevator_id = elevator.id
-        req.assignment_time = self.current_time_s
+        req.assignment_time = dispatch_time
         req.state = CallState.WAITING
 
         call_ev = CallEvent(
             event_type=CallEventType.CALL,
-            time_s=self.current_time_s,
+            time_s=dispatch_time,
             request_id=req.id,
             elevator_id=elevator.id,
             src=req.src,
@@ -358,11 +369,12 @@ class SimulationEngine:
 
         dt = self.config.simulation.dt_s
 
-        while self._pending_heap and self._pending_heap[0][0] <= self.current_time_s + 1e-9:
+        while self._pending_heap and self._pending_heap[0][0] <= self.current_time_s + 1e-12:
             _, _, req = heapq.heappop(self._pending_heap)
             self._dispatch_request(req)
 
-        self.allocator.on_tick(self.building.to_snapshot(self.current_time_s))
+        if self._has_on_tick:
+            self.allocator.on_tick(self.building.to_snapshot(self.current_time_s))
 
         for elevator in self.building.elevators:
             events = elevator.step(dt, self.current_time_s, self.config.doors)
@@ -391,13 +403,12 @@ class SimulationEngine:
         self.current_time_s = round(self.tick_count * dt, 9)
 
         if self._all_requests and not self._pending_heap:
-            all_completed = all(
-                req.state is CallState.COMPLETED for req in self._all_requests
-            )
             all_elevators_idle = all(
                 elev.state is ElevatorState.IDLE for elev in self.building.elevators
             )
-            if all_completed and all_elevators_idle:
+            if all_elevators_idle and all(
+                req.state is CallState.COMPLETED for req in self._all_requests
+            ):
                 self.is_finished = True
                 return
 
@@ -406,6 +417,7 @@ class SimulationEngine:
                 for req in self._all_requests:
                     if req.state is not CallState.COMPLETED:
                         req.state = CallState.UNSERVED
+                self._timed_out = True
                 self.is_finished = True
 
     def run_headless(self) -> BenchmarkResult:
@@ -416,6 +428,8 @@ class SimulationEngine:
         while not self.is_finished:
             self.step()
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        hw_telemetry_fn = getattr(self.allocator, "get_telemetry", None)
+        hardware_telemetry = hw_telemetry_fn() if callable(hw_telemetry_fn) else None
         return self.recorder.build_result(
             building=self.building,
             requests=self._all_requests,
@@ -423,6 +437,7 @@ class SimulationEngine:
             algorithm_version=self.allocator.version,
             sim_duration_s=self.current_time_s,
             compute_time_ms=elapsed_ms,
+            hardware_telemetry=hardware_telemetry,
         )
 
     def get_ui_frame(self, is_playing: bool = False, speed: float = 1.0) -> dict[str, Any]:
