@@ -34,9 +34,9 @@ Our guiding philosophy is **bottom-up vertical decoupling**:
 | **M3: Allocator Subsystem, Smart DD & Plugin Loader** | `42% → 58%` | `+16%` | 2, 5, 8 | Done | `Allocator` ABC, override guardrails, 3 baselines + `SmartDestinationDispatchAllocator`, external `.py` `AlgorithmLoader`, CLI | `docs/superpowers/plans/M3-allocators-plugins.md` |
 | **M4: Web Bridge & Interactive 3D Web GUI** | `58% → 78%` | `+20%` | 8 | Done | FastAPI REST/WebSocket bridge + Three.js 3D building/cars/doors/passengers, free camera, Reset, live kiosk, scoreboard | `docs/superpowers/plans/M4-web-3d-gui.md` |
 | **M5: Comprehensive Testing & Multi-Fleet Validation** | `78% → 86%` | `+8%` | 9 | Done | Full `pytest` unit/integration suite, multi-fleet stress sweeps, invariant proofs, smart-vs-baseline tuning | `docs/superpowers/plans/M5-testing-tuning.md` |
-| **M6: ESP32 Hardware-in-the-Loop (WiFi / BLE)** | `86% → 95%` | `+9%` | 3, 11 | Not Started | `ESP32Allocator` PC adapter + ESP32 firmware allocation node over WiFi/BLE with timeout fallback | `docs/superpowers/plans/M6-esp32-hardware.md` |
+| **M6: ESP32 Hardware-in-the-Loop (WiFi / BLE)** | `86% → 95%` | `+9%` | 3, 11 | Done | `ESP32Allocator` PC adapter (`hardware/`) + PlatformIO ESP32 firmware over WiFi/BLE with timeout fallback & Web UI telemetry | `docs/superpowers/plans/M6-esp32-hardware.md` |
 | **M7: Final Packaging, Docs, Results & Demo Prep** | `95% → 100%` | `+5%` | 2, 3, 4, 9, 12 | Not Started | UML/HLD/LLD diagrams, Item 12 results write-up, benchmark charts, submission polish & demo runbook | `docs/superpowers/plans/M7-final-delivery.md` |
-| **Total** | **`0% → 100%`** | **`100%`** | **1–12** | **86% Complete** | **End-to-End Smart Elevator System** | — |
+| **Total** | **`0% → 100%`** | **`100%`** | **1–12** | **95% Complete** | **End-to-End Smart Elevator System** | — |
 
 ---
 

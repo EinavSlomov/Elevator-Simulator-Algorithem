@@ -1,0 +1,70 @@
+# M6 Hardware-in-the-Loop Runbook (ESP32 WiFi HTTP & BLE UART)
+
+Practical guide to flashing the ESP32 microcontroller node and running real-time Destination Dispatch simulations from the PC simulator over **WiFi HTTP** or **BLE Nordic UART Service (NUS)**.
+
+## 1. Prerequisites
+
+- **Hardware:** Standard ESP32 development board (`esp32dev`, e.g., ESP32-WROOM-32) + USB data cable.
+- **Firmware Toolchain:** [PlatformIO Core (`pio`)](https://platformio.org/) or PlatformIO IDE extension.
+- **Python Environment:**
+  - WiFi HTTP works out of the box with `.venv` (`httpx>=0.27` in `dependencies`).
+  - BLE UART requires the optional `[hardware]` dependency (`bleak>=0.22`):
+    ```powershell
+    .\.venv\Scripts\python.exe -m pip install -e ".[web,dev,hardware]"
+    ```
+
+## 2. Build & Flash Firmware (`firmware/esp32_allocator/`)
+
+Three firmware environments are defined in [platformio.ini](../firmware/esp32_allocator/platformio.ini):
+- `esp32_dual` *(default)*: WiFi HTTP + BLE UART active concurrently.
+- `esp32_wifi`: WiFi HTTP only.
+- `esp32_ble`: BLE NUS only.
+
+Flash over USB (`115200` baud serial monitor):
+```powershell
+cd firmware/esp32_allocator
+pio run -e esp32_dual -t upload
+pio device monitor -b 115200
+```
+
+### WiFi Networking Modes
+- **Existing WiFi Router (STA):** Add `-DWIFI_STA_SSID="YourSSID"` and `-DWIFI_STA_PASS="YourPassword"` to `build_flags` in `platformio.ini` before flashing; note the `[WiFi STA] IP: ...` printed on Serial.
+- **Direct SoftAP Mode *(default if STA unset or unreachable)*:** Connect your PC to WiFi SSID **`ElevatorESP32-Setup`** (password `elevator123`); the node serves HTTP on **`192.168.4.1:80`**.
+
+### BLE Advertising Mode
+- The node advertises Nordic UART Service UUID `6e400001-b5a3-f393-e0a9-e50e24dcca9e` under local name **`ElevatorESP32`**.
+- Blue onboard LED (`GPIO 2`) pulses briefly on every hardware allocation decision.
+
+## 3. Running from CLI (`elevator-sim`)
+
+```powershell
+# Compare SmartDD vs live ESP32 over WiFi HTTP
+.\.venv\Scripts\elevator-sim.exe --config configs/default_building.json --allocator smart_dd,esp32 --esp32-transport wifi_http --esp32-host 192.168.4.1 --esp32-port 80 --esp32-timeout-ms 250 --out-log outputs/m6_wifi
+
+# Run over BLE UART (with automatic SmartDD fallback enabled)
+.\.venv\Scripts\elevator-sim.exe --config configs/stress_small_2elev.json --allocator esp32 --esp32-transport ble_uart --esp32-ble-name ElevatorESP32 --esp32-timeout-ms 400
+```
+
+Add `--no-esp32-fallback` only when testing strict fail-fast hardware errors (`AlgorithmTimeoutError` / `AlgorithmExecutionError`).
+
+## 4. Running in the Interactive 3D Web UI
+
+1. Start the server:
+   ```powershell
+   .\.venv\Scripts\elevator-sim-web.exe
+   ```
+2. Open the Web UI in your browser (`http://127.0.0.1:8000`).
+3. In the right drawer under **Algorithm & Scoreboard → ESP32 Hardware Node (WiFi / BLE)**:
+   - Choose `WiFi HTTP` (Host + Port) or `BLE UART` (BLE Device Name), and set Timeout (`250 ms` recommended for WiFi LAN, `400–600 ms` recommended over BLE).
+   - Click **Connect & Register ESP32**.
+4. Confirm the status pill turns **Connected** and `ESP32HardwareAllocator (esp32) [hw]` becomes active.
+5. Submit live **Destination Dispatch Kiosk** calls or click **Play** / **Run Instant Benchmark (All Algorithms)** to inspect live RTT (`ms`), `Hits`, and `Fallbacks` alongside software baselines.
+
+## 5. Troubleshooting
+
+| Symptom | Likely Cause | Fix |
+|---|---|---|
+| `ESP32 unreachable ... fallback active` | Wrong IP/subnet or ESP32 not powered | Check USB Serial `[WiFi STA] IP` or join SoftAP `ElevatorESP32-Setup` (`192.168.4.1`). |
+| `HardwareDependencyError: optional 'bleak' package` | `[hardware]` extra not installed | Run `pip install -e ".[hardware]"` inside `.venv`. |
+| High BLE latency / frequent timeouts | Radio interference or low `timeout_ms` | Increase `--esp32-timeout-ms` / UI Timeout to `400–600 ms`. |
+| Circuit breaker opens mid-run (`Fallback Mode`) | Hardware unplugged or powered off mid-simulation | Expected resilience behavior: after `5` consecutive faults (`circuit_breaker_cooldown_s=5.0`), traffic bypasses dead links to `SmartDestinationDispatchAllocator` with `0` stranded calls and automatically probes recovery after cooldown. |
