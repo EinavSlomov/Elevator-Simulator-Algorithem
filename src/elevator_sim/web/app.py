@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import csv
 import io
 import json
 import re
@@ -28,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from elevator_sim.allocators import AllocatorError
+from elevator_sim.charts import render_web_comparison_charts
 from elevator_sim.web.schemas import (
     AllocatorInfo,
     AllocatorListResponse,
@@ -246,6 +248,59 @@ def create_app(
             media_type="application/zip",
             headers={
                 "Content-Disposition": f'attachment; filename="{safe_slug}_bundle.zip"'
+            },
+        )
+
+    @app.post("/api/export/comparison-bundle")
+    async def export_comparison_bundle(payload: dict[str, Any]) -> Response:
+        runs = payload.get("runs")
+        if not isinstance(runs, list) or not runs:
+            raise HTTPException(status_code=400, detail="runs must be a non-empty list")
+
+        csv_buf = io.StringIO()
+        fieldnames = [
+            "simName",
+            "scenarioProfile",
+            "allocatorId",
+            "label",
+            "avgTotal",
+            "avgWait",
+            "p95Wait",
+            "emptyDistanceM",
+            "totalStops",
+            "doorReopens",
+            "overflows",
+            "completed",
+            "totalRequests",
+        ]
+        writer = csv.DictWriter(
+            csv_buf,
+            fieldnames=fieldnames,
+            lineterminator="\n",
+            extrasaction="ignore",
+        )
+        writer.writeheader()
+        for r in runs:
+            writer.writerow(r)
+
+        json_bytes = (
+            json.dumps({"schema_version": "1.0", "runs": runs}, indent=2) + "\n"
+        ).encode("utf-8")
+        charts_dir = Path.cwd() / "reports" / "results" / "charts"
+        chart_files = render_web_comparison_charts(runs, charts_dir=charts_dir)
+
+        zip_buf = io.BytesIO()
+        with zipfile.ZipFile(zip_buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("selected_comparison.csv", csv_buf.getvalue().encode("utf-8"))
+            zf.writestr("selected_comparison.json", json_bytes)
+            for fname, png_bytes in chart_files.items():
+                zf.writestr(f"charts/{fname}", png_bytes)
+
+        return Response(
+            content=zip_buf.getvalue(),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": 'attachment; filename="comparison_bundle.zip"'
             },
         )
 

@@ -84,6 +84,7 @@ export function createScoreboardController({
   const historyTbody = document.getElementById("history-tbody");
   const exportSelectedCsvBtn = document.getElementById("btn-export-selected-csv");
   const exportSelectedJsonBtn = document.getElementById("btn-export-selected-json");
+  const exportComparisonBundleBtn = document.getElementById("btn-export-comparison-bundle");
 
   let registeredAllocators = [];
   const algoSelections = new Map();
@@ -131,6 +132,9 @@ export function createScoreboardController({
     }
     if (exportSelectedJsonBtn) {
       exportSelectedJsonBtn.disabled = selected.length === 0;
+    }
+    if (exportComparisonBundleBtn) {
+      exportComparisonBundleBtn.disabled = selected.length === 0;
     }
   }
 
@@ -651,6 +655,43 @@ export function createScoreboardController({
         "selected_comparison.json",
         "application/json;charset=utf-8",
       );
+    });
+  }
+  if (exportComparisonBundleBtn) {
+    exportComparisonBundleBtn.addEventListener("click", async () => {
+      const selected = savedRuns.filter((r) => r.selected);
+      if (selected.length === 0) {
+        return;
+      }
+      exportComparisonBundleBtn.disabled = true;
+      const origText = exportComparisonBundleBtn.textContent;
+      exportComparisonBundleBtn.textContent = "Generating Charts & Bundle...";
+      try {
+        const resp = await fetch("/api/export/comparison-bundle", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            runs: selected.map(({ uid: _uid, selected: _sel, ...rest }) => rest),
+          }),
+        });
+        if (!resp.ok) {
+          throw new Error(`Export failed (${resp.status})`);
+        }
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "comparison_bundle.zip";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        onNotifyError(err instanceof Error ? err.message : String(err));
+      } finally {
+        exportComparisonBundleBtn.textContent = origText;
+        exportComparisonBundleBtn.disabled = false;
+      }
     });
   }
 

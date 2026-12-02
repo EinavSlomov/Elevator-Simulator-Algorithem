@@ -1,0 +1,16 @@
+Scenario Name,Traffic Profile,Fleet Size,Algorithm ID,Tier Label,Mean Total Time (s),Mean Wait Time (s),P95 Wait Time (s),Max Wait Time (s),Empty Distance (m),Total Stops,Door Reopens,Capacity Overflows
+4E_morning_up_peak,morning_up_peak,4,nearest,Dumb (Nearest),60.373,25.998,102.941,121.269,252.0,58,3,0
+4E_morning_up_peak,morning_up_peak,4,scan,Intermediate (SCANLook),46.712,11.665,26.3,42.306,196.0,55,2,0
+4E_morning_up_peak,morning_up_peak,4,optimal_dd,Smart (OptimalDD),44.529,14.973,35.593,38.946,255.5,56,0,0
+4E_evening_down_peak,evening_down_peak,4,nearest,Dumb (Nearest),77.761,45.658,97.335,102.506,301.0,53,0,0
+4E_evening_down_peak,evening_down_peak,4,scan,Intermediate (SCANLook),62.242,29.31,72.513,101.895,280.0,55,1,0
+4E_evening_down_peak,evening_down_peak,4,optimal_dd,Smart (OptimalDD),52.847,26.229,58.745,63.091,416.5,50,1,0
+4E_lunch_two_way,lunch_two_way,4,nearest,Dumb (Nearest),59.502,29.793,76.095,108.258,136.5,68,1,1
+4E_lunch_two_way,lunch_two_way,4,scan,Intermediate (SCANLook),52.351,19.268,60.055,98.644,192.5,67,0,0
+4E_lunch_two_way,lunch_two_way,4,optimal_dd,Smart (OptimalDD),52.08,22.425,59.35,109.307,126.0,65,0,0
+4E_interfloor_random,interfloor_random,4,nearest,Dumb (Nearest),63.402,40.502,103.868,134.759,231.0,75,4,0
+4E_interfloor_random,interfloor_random,4,scan,Intermediate (SCANLook),55.703,28.097,80.822,88.319,220.5,75,1,0
+4E_interfloor_random,interfloor_random,4,optimal_dd,Smart (OptimalDD),55.183,32.225,59.974,80.715,241.5,70,1,0
+4E_stress_wave,stress_wave,4,nearest,Dumb (Nearest),70.824,33.164,113.586,118.615,185.5,77,5,0
+4E_stress_wave,stress_wave,4,scan,Intermediate (SCANLook),57.031,19.97,46.098,114.059,164.5,75,2,0
+4E_stress_wave,stress_wave,4,optimal_dd,Smart (OptimalDD),53.834,22.08,56.264,70.845,199.5,71,2,0
