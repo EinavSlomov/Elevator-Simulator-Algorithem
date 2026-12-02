@@ -82,7 +82,7 @@ Across every tested fleet scale (**2, 4, 6, and 8 elevators**) and all **5 NHPP 
 | **6** | Detailed simulation JSON parameters | **M0** | [config.py](../src/elevator_sim/core/config.py) (`SimulationConfig`), `configs/*.json` presets |
 | **7** | Time-based requests + scalable generator | **M2** | [request_generator.py](../src/elevator_sim/generator/request_generator.py) (5 NHPP profiles), [io.py](../src/elevator_sim/generator/io.py) |
 | **8** | Complete building simulation + 3D GUI | **M1, M3, M4** | [engine.py](../src/elevator_sim/core/engine.py), [web/](../src/elevator_sim/web/app.py), [frontend/](../frontend/index.html) |
-| **9** | Define & execute testing strategy | **M5, M7** | **286+ passing** `pytest` unit/integration/HIL/reconciliation tests, [M5_REVIEW.md](M5_REVIEW.md) |
+| **9** | Define & execute testing strategy | **M5, M7** | **288 passing** `pytest` unit/integration/HIL/reconciliation tests, [M5_REVIEW.md](M5_REVIEW.md) |
 | **10** | Item 10 unified call + stop CSV log | **M1, M5** | [recorder.py](../src/elevator_sim/core/recorder.py), [test_item10_reconciliation.py](../tests/integration/test_item10_reconciliation.py) |
 | **11** | ESP32 allocation via WiFi / BLE | **M6** | [src/elevator_sim/hardware/](../src/elevator_sim/hardware/__init__.py), [firmware/esp32_allocator/](../firmware/esp32_allocator/README.md), [M6_HARDWARE_RUNBOOK.md](M6_HARDWARE_RUNBOOK.md) |
-| **12** | Conclude assignment & results write-up | **M7** | [RESULTS_AND_CONCLUSIONS.md](RESULTS_AND_CONCLUSIONS.md), SVG figures (`docs/figures/*.svg`), `docs/M7_REVIEW.md` *(Phase 4)* |
+| **12** | Conclude assignment & results write-up | **M7** | [RESULTS_AND_CONCLUSIONS.md](RESULTS_AND_CONCLUSIONS.md), SVG figures (`docs/figures/*.svg`), [M7_REVIEW.md](M7_REVIEW.md) |
