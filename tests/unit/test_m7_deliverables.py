@@ -1,4 +1,5 @@
 import json
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -7,6 +8,9 @@ from scripts.generate_m7_benchmarks import (
     render_grouped_bar_svg,
     render_stacked_latency_svg,
 )
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
 
 def test_svg_renderers_handle_zero_and_equal_values_safely() -> None:
@@ -76,3 +80,61 @@ def test_generate_m7_benchmarks_quick_mode_creates_valid_json_and_svgs(
         assert b"\r\n" not in raw_svg
         root = ET.fromstring(raw_svg.decode("utf-8"))
         assert root.tag.endswith("svg")
+
+
+def test_markdown_deliverables_have_valid_local_links_and_no_stale_planned_markers() -> None:
+    readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "planned" not in readme_text.lower()
+
+    docs_to_check = [
+        REPO_ROOT / "README.md",
+        REPO_ROOT / "docs" / "MASTER_ROADMAP.md",
+        REPO_ROOT / "docs" / "ARCHITECTURE_HLD_LLD.md",
+        REPO_ROOT / "docs" / "RESULTS_AND_CONCLUSIONS.md",
+        REPO_ROOT / "docs" / "DEMO_RUNBOOK.md",
+        REPO_ROOT / "docs" / "M6_HARDWARE_RUNBOOK.md",
+    ]
+    for md_path in docs_to_check:
+        assert md_path.is_file(), f"Missing deliverable doc: {md_path}"
+        raw = md_path.read_bytes()
+        assert b"\r\n" not in raw, f"CRLF line endings found in {md_path}"
+        text = raw.decode("utf-8")
+
+        in_fence = False
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            for match in _LINK_RE.finditer(line):
+                target = match.group(1).strip()
+                if target.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                rel_path = target.split("#", 1)[0]
+                if not rel_path:
+                    continue
+                resolved = (md_path.parent / rel_path).resolve()
+                assert resolved.exists(), (
+                    f"Broken local link {target!r} in {md_path.relative_to(REPO_ROOT)}"
+                )
+
+
+def test_all_12_ex3_items_traceable_and_mermaid_fences_balanced() -> None:
+    results_doc = (REPO_ROOT / "docs" / "RESULTS_AND_CONCLUSIONS.md").read_text(encoding="utf-8")
+    roadmap_doc = (REPO_ROOT / "docs" / "MASTER_ROADMAP.md").read_text(encoding="utf-8")
+    arch_doc = (REPO_ROOT / "docs" / "ARCHITECTURE_HLD_LLD.md").read_text(encoding="utf-8")
+
+    for item_num in range(1, 13):
+        assert f"| **{item_num}** |" in results_doc, f"Ex3 Item {item_num} missing in results doc"
+        assert f"| **{item_num}** |" in roadmap_doc, f"Ex3 Item {item_num} missing in roadmap"
+
+    for doc_name, content in (
+        ("ARCHITECTURE_HLD_LLD.md", arch_doc),
+        ("RESULTS_AND_CONCLUSIONS.md", results_doc),
+    ):
+        fence_count = sum(1 for line in content.splitlines() if line.strip().startswith("```"))
+        assert fence_count % 2 == 0, f"Unclosed code/Mermaid fence in {doc_name}"
+        assert "\r\n" not in content
+
