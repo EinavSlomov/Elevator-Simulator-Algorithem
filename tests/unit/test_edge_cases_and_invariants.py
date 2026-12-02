@@ -160,6 +160,7 @@ def test_smart_dd_estimator_prefers_faster_car_matching_actual_engine_dropoff() 
         simulation=SimulationSettings(dt_s=0.05, drain_timeout_s=180.0),
     )
     smart = SmartDestinationDispatchAllocator()
+    smart.on_simulation_start(cfg)
 
     def _probe_reqs() -> list[CallRequest]:
         return [

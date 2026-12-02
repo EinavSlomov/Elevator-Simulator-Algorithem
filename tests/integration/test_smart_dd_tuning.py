@@ -63,6 +63,9 @@ def test_smart_dd_dominates_all_baselines_across_2_4_6_8_fleet_sizes(
     scan_res = SimulationEngine(cfg, SCANLookAllocator(), reqs).run_headless()
 
     assert smart_res.unserved_requests == 0
+    assert smart_res.completed_requests >= fcfs_res.completed_requests
+    assert smart_res.completed_requests >= near_res.completed_requests
+    assert smart_res.completed_requests >= scan_res.completed_requests
     assert smart_res.max_wait_time_s < cfg.simulation.drain_timeout_s
     assert smart_res.avg_total_time_s < fcfs_res.avg_total_time_s
     assert smart_res.avg_total_time_s < near_res.avg_total_time_s
@@ -82,7 +85,7 @@ def test_smart_dd_grouping_bonus_does_not_starve_lone_interfloor_caller() -> Non
     )
 
     requests: list[CallRequest] = []
-    # Active lobby burst to 10th floor triggering strong destination grouping at t=0..18s
+    # Active lobby burst to 10th floor triggering strong destination grouping at t=0..11s
     for idx in range(1, 25):
         requests.append(
             CallRequest(

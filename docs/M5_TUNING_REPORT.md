@@ -1,7 +1,7 @@
 # M5 Hyperparameter Sweep & Tuning Report (`SmartDestinationDispatchAllocator`)
 
 **Date:** 2026-12-02  
-**Sweep Script:** [scripts/tune_smart_dd.py](../scripts/tune_smart_dd.py) (`42.93 s` total runtime across 540 core runs + 42 spot-check runs)  
+**Sweep Script:** [scripts/tune_smart_dd.py](../scripts/tune_smart_dd.py) (`42.93 s` total runtime across 576 core runs [540 SmartDD + 36 baseline] + 42 spot-check runs)  
 **Default Tested:** `SmartDestinationDispatchAllocator(alpha=0.65, grouping_bonus_s=1.5, overload_penalty_s=120.0)`
 
 ## 1. Experimental Setup
@@ -30,10 +30,10 @@
 | `SmartDD(1.00, 3.0, 120)` (#2) | 0 | 102.892 | 162.842 | 63.705 | 167.741 | 340.962 | 1608 | 87 | +38.53% |
 | `SmartDD(1.00, 3.0, 200)` (#3) | 0 | 103.018 | 163.538 | 63.817 | 168.267 | 340.962 | 1611 | 89 | +38.45% |
 | `SmartDD(0.85, 3.0, 60)` (#4) | 0 | 104.865 | 163.611 | 65.249 | 177.652 | 342.163 | 1621 | 119 | +37.35% |
-| `SmartDD(0.65, 1.5, 60)` (#11) | 0 | 105.773 | 170.184 | 64.910 | 188.728 | 341.526 | 1691 | 113 | +36.81% |
+| `SmartDD(0.65, 1.5, 60)` (#11) | 0 | 105.773 | 170.184 | 64.910 | 188.728 | 341.526 | 1691 | 106 | +36.81% |
 | **`SmartDD(0.65, 1.5, 120)` (Default, #14)** | **0** | **106.158** | **170.292** | **65.274** | **191.694** | **341.526** | **1700** | **104** | **+36.58%** |
 
-Under `6E` extreme load (`960 kg` / `12` pax), both `Nearest` (`23` unserved) and `SCANLook` (`9` unserved) hit drain timeouts on overloaded routes, whereas every evaluated `SmartDD` configuration completed with `0` unserved calls and cut weighted mean Total Time $T$ by **34.1%–38.9%** relative to `SCANLook`.
+Under `6E` extreme load (`960 kg` / `12` pax), both `Nearest` (`23` unserved) and `SCANLook` (`9` unserved) hit drain timeouts on overloaded routes (their reported `Weighted Mean T` and `Weighted Wait` average completed requests only), whereas every evaluated `SmartDD` configuration completed with `0` unserved calls and cut weighted mean Total Time $T$ by **34.1%–38.9%** relative to `SCANLook`.
 
 ## 3. Per-Fleet & Peak Spot-Check Breakdown
 
@@ -56,6 +56,6 @@ Under `6E` extreme load (`960 kg` / `12` pax), both `Nearest` (`23` unserved) an
 
 1. **Higher `alpha` (`0.85`–`1.0`) & `grouping_bonus_s = 3.0`:** Under saturated `4E`/`6E`/`8E` `stress_wave` traffic, weighting onboard/queued passenger delay at `alpha = 1.0` with aggressive destination batching (`grouping_bonus_s = 3.0`) prevents crowded cars from making costly detours, cutting stops (`1700 -> 1600`) and shaving `~3.1–5.3 s` off mean $T$ while reducing `4E`/`8E` worst wait latency.
 2. **Trade-off on Smaller Fleets (`2E`) and Down-Peak:** The same aggressive batching (`1.00, 3.0, 60`) regresses `2E` mean Total Time (`59.313 s -> 62.199 s`), `2E` P95 (`104.234 s -> 115.551 s`), `2E` worst `max_wait_s` (`150.991 s -> 158.591 s`), and `4E_evening_down_peak` (`55.030 s -> 56.419 s`, worst wait `152.435 s -> 162.255 s`).
-3. **`overload_penalty_s` (`60` vs `120` vs `200`):** At `60.0 s`, weighted mean $T$ shifts by less than `0.4%` (`106.158 s -> 105.773 s` for `alpha=0.65, bonus=1.5`) while slightly increasing `capacity_overflow_count` (`104 -> 113`). `120.0 s` maintains balanced overflow avoidance (`104`) without distorting tail waits (`200.0 s` pushes worst `max_wait_s` to `406.043 s` under `alpha=0.65, bonus=1.5`).
+3. **`overload_penalty_s` (`60` vs `120` vs `200`):** At `60.0 s`, weighted mean $T$ shifts by less than `0.4%` (`106.158 s -> 105.773 s` for `alpha=0.65, bonus=1.5`) while slightly increasing `capacity_overflow_count` (`104 -> 106`). `120.0 s` maintains balanced overflow avoidance (`104`) without distorting tail waits (`200.0 s` pushes worst `max_wait_s` to `406.043 s` under `alpha=0.65, bonus=1.5`).
 
 **Decision:** Keep `alpha=0.65, grouping_bonus_s=1.5, overload_penalty_s=120.0` unchanged as the general-purpose default in [smart_dd.py](../src/elevator_sim/allocators/smart_dd.py) per the M5 gating rule (no alternative tuple strictly improves all four fleet sizes `2E, 4E, 6E, 8E` without `max_wait_s` or `2E` regression). Callers running high-density `4–8` elevator `stress_wave` deployments can explicitly instantiate `SmartDestinationDispatchAllocator(alpha=1.0, grouping_bonus_s=3.0, overload_penalty_s=120.0)` when prioritizing peak multi-car throughput.
