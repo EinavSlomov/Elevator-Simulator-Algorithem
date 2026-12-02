@@ -8,6 +8,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIGS_DIR = REPO_ROOT / "configs"
 CORE_DIR = REPO_ROOT / "src" / "elevator_sim" / "core"
 GENERATOR_DIR = REPO_ROOT / "src" / "elevator_sim" / "generator"
+ALLOCATORS_DIR = REPO_ROOT / "src" / "elevator_sim" / "allocators"
+CLI_FILE = REPO_ROOT / "src" / "elevator_sim" / "cli.py"
 FORBIDDEN_EXTERNAL_IMPORTS = {
     "fastapi",
     "uvicorn",
@@ -32,6 +34,12 @@ FORBIDDEN_GENERATOR_INTERNAL_PREFIXES = (
     "elevator_sim.cli",
     "elevator_sim.allocators",
 )
+FORBIDDEN_ALLOCATORS_INTERNAL_PREFIXES = (
+    "elevator_sim.web",
+    "elevator_sim.cli",
+    "elevator_sim.generator",
+)
+FORBIDDEN_CLI_INTERNAL_PREFIXES = ("elevator_sim.web",)
 
 
 def test_all_preset_configs_load_cleanly() -> None:
@@ -172,14 +180,14 @@ def test_core_public_exports() -> None:
 
 
 def _assert_directory_imports_isolated(
-    directory: Path,
+    path: Path,
     forbidden_internal_prefixes: tuple[str, ...],
     allowed_internal_prefixes: tuple[str, ...],
     *,
     allowed_top_level: set[str] | None = None,
 ) -> None:
-    py_files = sorted(directory.rglob("*.py"))
-    assert py_files, f"Expected Python modules in {directory}"
+    py_files = [path] if path.is_file() else sorted(path.rglob("*.py"))
+    assert py_files, f"Expected Python modules in {path}"
 
     for py_file in py_files:
         tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
@@ -252,6 +260,59 @@ def test_generator_has_zero_web_hardware_or_upward_imports() -> None:
         GENERATOR_DIR,
         FORBIDDEN_GENERATOR_INTERNAL_PREFIXES,
         ("elevator_sim.core", "elevator_sim.generator"),
+        allowed_top_level=allowed,
+    )
+
+
+def test_allocators_public_exports() -> None:
+    import elevator_sim.allocators as allocators
+
+    expected_exports = {
+        "AlgorithmExecutionError",
+        "AlgorithmLoadError",
+        "AlgorithmLoader",
+        "AlgorithmTimeoutError",
+        "AllocationDecision",
+        "Allocator",
+        "AllocatorError",
+        "AllocatorProtocol",
+        "BUILTIN_ALLOCATORS",
+        "FCFSAllocator",
+        "FunctionAllocatorAdapter",
+        "InvalidStopQueueOverrideWarning",
+        "NearestElevatorAllocator",
+        "ProtectedAllocator",
+        "SCANLookAllocator",
+        "SmartDestinationDispatchAllocator",
+        "get_builtin_allocator",
+        "normalize_allocation_decision",
+        "validate_stop_queue_override",
+    }
+    assert expected_exports.issubset(set(allocators.__all__))
+    for name in expected_exports:
+        assert getattr(allocators, name) is not None
+
+
+def test_allocators_has_zero_web_hardware_or_upward_imports() -> None:
+    allowed = set(sys.stdlib_module_names) | {"elevator_sim"}
+    _assert_directory_imports_isolated(
+        ALLOCATORS_DIR,
+        FORBIDDEN_ALLOCATORS_INTERNAL_PREFIXES,
+        ("elevator_sim.core", "elevator_sim.allocators"),
+        allowed_top_level=allowed,
+    )
+
+
+def test_cli_has_zero_web_or_hardware_imports() -> None:
+    allowed = set(sys.stdlib_module_names) | {"elevator_sim"}
+    _assert_directory_imports_isolated(
+        CLI_FILE,
+        FORBIDDEN_CLI_INTERNAL_PREFIXES,
+        (
+            "elevator_sim.core",
+            "elevator_sim.generator",
+            "elevator_sim.allocators",
+        ),
         allowed_top_level=allowed,
     )
 
