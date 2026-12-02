@@ -1,4 +1,5 @@
 import ast
+import sys
 from pathlib import Path
 
 from elevator_sim.core.config import SimulationConfig, TrafficDifficulty, TrafficProfile
@@ -6,7 +7,8 @@ from elevator_sim.core.config import SimulationConfig, TrafficDifficulty, Traffi
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIGS_DIR = REPO_ROOT / "configs"
 CORE_DIR = REPO_ROOT / "src" / "elevator_sim" / "core"
-FORBIDDEN_CORE_IMPORTS = {
+GENERATOR_DIR = REPO_ROOT / "src" / "elevator_sim" / "generator"
+FORBIDDEN_EXTERNAL_IMPORTS = {
     "fastapi",
     "uvicorn",
     "starlette",
@@ -19,11 +21,16 @@ FORBIDDEN_CORE_IMPORTS = {
     "requests",
     "httpx",
 }
-FORBIDDEN_INTERNAL_PREFIXES = (
+FORBIDDEN_CORE_INTERNAL_PREFIXES = (
     "elevator_sim.web",
     "elevator_sim.cli",
     "elevator_sim.allocators",
     "elevator_sim.generator",
+)
+FORBIDDEN_GENERATOR_INTERNAL_PREFIXES = (
+    "elevator_sim.web",
+    "elevator_sim.cli",
+    "elevator_sim.allocators",
 )
 
 
@@ -164,30 +171,73 @@ def test_core_public_exports() -> None:
     )
 
 
-def test_core_has_zero_web_or_hardware_imports() -> None:
-    py_files = sorted(CORE_DIR.rglob("*.py"))
-    assert py_files, "Expected Python modules in src/elevator_sim/core/"
+def _assert_directory_imports_isolated(
+    directory: Path,
+    forbidden_internal_prefixes: tuple[str, ...],
+    *,
+    allowed_top_level: set[str] | None = None,
+) -> None:
+    py_files = sorted(directory.rglob("*.py"))
+    assert py_files, f"Expected Python modules in {directory}"
 
     for py_file in py_files:
         tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                for alias in node.names:
-                    top_level = alias.name.split(".")[0]
-                    assert top_level not in FORBIDDEN_CORE_IMPORTS, (
-                        f"Forbidden import '{alias.name}' in {py_file}"
-                    )
-                    assert not alias.name.startswith(FORBIDDEN_INTERNAL_PREFIXES), (
-                        f"Forbidden upward import '{alias.name}' in {py_file}"
-                    )
+                names = [alias.name for alias in node.names]
             elif isinstance(node, ast.ImportFrom) and node.module:
-                top_level = node.module.split(".")[0]
-                assert top_level not in FORBIDDEN_CORE_IMPORTS, (
-                    f"Forbidden import '{node.module}' in {py_file}"
+                names = [node.module]
+            else:
+                continue
+
+            for mod_name in names:
+                top_level = mod_name.split(".")[0]
+                assert top_level not in FORBIDDEN_EXTERNAL_IMPORTS, (
+                    f"Forbidden import '{mod_name}' in {py_file}"
                 )
-                assert not node.module.startswith(FORBIDDEN_INTERNAL_PREFIXES), (
-                    f"Forbidden upward import '{node.module}' in {py_file}"
+                assert not mod_name.startswith(forbidden_internal_prefixes), (
+                    f"Forbidden upward import '{mod_name}' in {py_file}"
                 )
+                if allowed_top_level is not None:
+                    assert top_level in allowed_top_level, (
+                        f"Disallowed non-stdlib/non-core import '{mod_name}' in {py_file}"
+                    )
+
+
+def test_core_has_zero_web_or_hardware_imports() -> None:
+    _assert_directory_imports_isolated(CORE_DIR, FORBIDDEN_CORE_INTERNAL_PREFIXES)
+
+
+def test_generator_public_exports() -> None:
+    import elevator_sim.generator as generator
+
+    expected_exports = {
+        "REQUEST_CSV_HEADER",
+        "RequestGenerator",
+        "FleetScalingMetrics",
+        "compute_fleet_scaling",
+        "estimate_round_trip_time_s",
+        "requests_to_csv_string",
+        "save_requests_csv",
+        "load_requests_csv",
+        "requests_to_json_dict",
+        "save_requests_json",
+        "load_requests_json",
+        "save_requests",
+        "load_requests",
+    }
+    assert expected_exports.issubset(set(generator.__all__))
+    for name in expected_exports:
+        assert getattr(generator, name) is not None
+
+
+def test_generator_has_zero_web_hardware_or_upward_imports() -> None:
+    allowed = set(sys.stdlib_module_names) | {"elevator_sim"}
+    _assert_directory_imports_isolated(
+        GENERATOR_DIR,
+        FORBIDDEN_GENERATOR_INTERNAL_PREFIXES,
+        allowed_top_level=allowed,
+    )
 
 
 def test_repo_hygiene_markers_present() -> None:
