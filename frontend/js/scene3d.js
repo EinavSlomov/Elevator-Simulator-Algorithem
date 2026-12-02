@@ -467,7 +467,7 @@ export function createElevatorScene3D(canvas) {
     const centerY = ((minFloor + maxFloor + 1) * floorHeight) / 2;
     const totalHeight = Math.max(8, (maxFloor - minFloor + 1) * floorHeight);
     const totalWidth = Math.max(8, elevCount * SHAFT_SPACING_M + 8);
-    const dist = Math.max(totalHeight * 0.92, totalWidth * 1.15);
+    const dist = Math.max(totalHeight * 1.18, totalWidth * 1.35);
 
     cameraTransition = {
       pos: new THREE.Vector3(totalWidth * 0.48, centerY + totalHeight * 0.12, dist),

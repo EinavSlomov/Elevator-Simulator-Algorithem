@@ -332,3 +332,40 @@ def test_sample_requests_example_matches_small_preset() -> None:
 def test_repo_hygiene_markers_present() -> None:
     assert (REPO_ROOT / "src" / "elevator_sim" / "py.typed").is_file()
     assert (REPO_ROOT / ".gitattributes").is_file()
+
+
+def test_web_public_exports_and_hardware_isolation() -> None:
+    import elevator_sim.web as web
+
+    expected_web_exports = {
+        "AllocatorInfo",
+        "AllocatorListResponse",
+        "BenchmarkRunRequest",
+        "BenchmarkRunResponse",
+        "GenerateRequestsResponse",
+        "KioskAssignmentPayload",
+        "KioskCallRequest",
+        "SelectAllocatorRequest",
+        "SimulationSession",
+        "WsCommandMessage",
+        "create_app",
+    }
+    assert expected_web_exports.issubset(set(web.__all__))
+    for name in expected_web_exports:
+        assert getattr(web, name) is not None
+
+    web_dir = REPO_ROOT / "src" / "elevator_sim" / "web"
+    for py_file in sorted(web_dir.rglob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module]
+            else:
+                continue
+            for mod_name in names:
+                top_level = mod_name.split(".")[0]
+                assert top_level not in {"bleak", "serial"}, (
+                    f"Web layer must stay free of hardware drivers, found '{mod_name}' in {py_file}"
+                )
