@@ -204,6 +204,11 @@ class SimulationEngine:
             on_tick_fn is not None
             and (code is None or code.co_names or code.co_freevars or len(code.co_code) > 6)
         )
+        park_fn = getattr(type(self.allocator), "get_idle_parking_targets", None)
+        self._has_idle_parking: bool = bool(
+            park_fn is not None
+            and getattr(park_fn, "__qualname__", "") != "Allocator.get_idle_parking_targets"
+        )
 
         self.reset()
 
@@ -373,8 +378,28 @@ class SimulationEngine:
             _, _, req = heapq.heappop(self._pending_heap)
             self._dispatch_request(req)
 
-        if self._has_on_tick:
-            self.allocator.on_tick(self.building.to_snapshot(self.current_time_s))
+        if self._has_on_tick or self._has_idle_parking:
+            snap = self.building.to_snapshot(self.current_time_s)
+            if self._has_on_tick:
+                self.allocator.on_tick(snap)
+            if self._has_idle_parking and (
+                self._pending_heap or snap.active_waiting_count > 0
+            ):
+                targets = self.allocator.get_idle_parking_targets(snap)
+                if targets:
+                    for elev_id, target_floor in targets.items():
+                        if not (0 <= elev_id < len(self.building.elevators)):
+                            continue
+                        if not (self.building.min_floor <= target_floor <= self.building.max_floor):
+                            continue
+                        elev = self.building.elevators[elev_id]
+                        if (
+                            elev.state is ElevatorState.IDLE
+                            and not elev.stop_queue
+                            and not elev.onboard
+                            and not elev.assigned_waiting
+                        ):
+                            elev.set_parking_target(target_floor)
 
         for elevator in self.building.elevators:
             events = elevator.step(dt, self.current_time_s, self.config.doors)

@@ -56,17 +56,18 @@ def test_cli_runs_all_builtin_allocators_and_exports_json_and_item10_logs(
     assert "NearestElevatorAllocator" in captured.out
     assert "SCANLookAllocator" in captured.out
     assert "SmartDestinationDispatchAllocator" in captured.out
+    assert "OptimalDDAllocator" in captured.out
 
     assert out_json.is_file()
     raw_json = out_json.read_bytes()
     assert b"\r\n" not in raw_json
     payload = json.loads(raw_json.decode("utf-8"))
     assert payload["schema_version"] == "1.0"
-    assert len(payload["results"]) == 4
+    assert len(payload["results"]) == 5
     assert all(item["unserved_requests"] == 0 for item in payload["results"])
 
     csv_files = sorted(out_log_dir.glob("*_item10.csv"))
-    assert len(csv_files) == 4
+    assert len(csv_files) == 5
     for csv_file in csv_files:
         raw_csv = csv_file.read_bytes()
         assert b"\r\n" not in raw_csv

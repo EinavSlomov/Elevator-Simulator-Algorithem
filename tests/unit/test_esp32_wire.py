@@ -137,7 +137,19 @@ def test_encode_compact_payload_fits_under_2kb_for_8_and_16_elevators() -> None:
     assert parsed["bldg"]["max_f"] == 20
     assert len(parsed["bldg"]["elevs"]) == 8
     first_elev = parsed["bldg"]["elevs"][0]
-    assert set(first_elev) == {"id", "fl", "dir", "st", "pax", "cap", "wt", "cap_w", "stops"}
+    assert set(first_elev) == {
+        "id",
+        "fl",
+        "dir",
+        "st",
+        "vel",
+        "pax",
+        "cap",
+        "wt",
+        "cap_w",
+        "max_w",
+        "stops",
+    }
 
     bldg_16 = _sample_building(16, stops_per_elev=16)
     raw_16 = encode_allocation_bytes(req, bldg_16)

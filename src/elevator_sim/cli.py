@@ -30,7 +30,7 @@ __all__ = [
     "run_benchmark_suite",
 ]
 
-_DEFAULT_BUILTIN_ORDER: tuple[str, ...] = ("fcfs", "nearest", "scan", "smart_dd")
+_DEFAULT_BUILTIN_ORDER: tuple[str, ...] = ("fcfs", "nearest", "scan", "smart_dd", "optimal_dd")
 
 
 def _slugify(value: str) -> str:
@@ -202,8 +202,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         help=(
-            "Allocator slug (fcfs, nearest, scan, smart_dd, esp32), 'all', or .py plugin path. "
-            "Comma-separated or repeatable; defaults to 'smart_dd'."
+            "Allocator slug (fcfs, nearest, scan, smart_dd, optimal_dd, esp32), 'all', or .py "
+            "plugin path. Comma-separated or repeatable; defaults to 'optimal_dd'."
         ),
     )
     parser.add_argument(
@@ -261,7 +261,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def _expand_allocator_specs(raw_specs: Sequence[str] | None) -> list[str]:
     if not raw_specs:
-        return ["smart_dd"]
+        return ["optimal_dd"]
     expanded: list[str] = []
     for raw in raw_specs:
         for part in raw.split(","):
@@ -272,7 +272,7 @@ def _expand_allocator_specs(raw_specs: Sequence[str] | None) -> list[str]:
                 expanded.extend(_DEFAULT_BUILTIN_ORDER)
             else:
                 expanded.append(spec)
-    return expanded or ["smart_dd"]
+    return expanded or ["optimal_dd"]
 
 
 def _load_config(config_path: Path | None, seed_override: int | None) -> SimulationConfig:

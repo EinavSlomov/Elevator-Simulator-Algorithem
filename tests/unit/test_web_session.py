@@ -17,7 +17,7 @@ def test_session_config_generate_and_requests_upload_lifecycle() -> None:
         try:
             frame0 = await session.get_frame_payload()
             assert frame0["t"] == 0.0
-            assert frame0["active_allocator_id"] == "smart_dd"
+            assert frame0["active_allocator_id"] == "optimal_dd"
             assert frame0["building"]["elevator_count"] == session.config.elevators.count
 
             small_cfg = SimulationConfig.from_json_file(

@@ -70,7 +70,7 @@ def test_rest_config_generate_upload_benchmark_and_exports() -> None:
         # List, upload, and select allocator
         allocs_resp = client.get("/api/allocators")
         assert allocs_resp.status_code == 200
-        assert allocs_resp.json()["active_allocator_id"] == "smart_dd"
+        assert allocs_resp.json()["active_allocator_id"] == "optimal_dd"
 
         plugin_bytes = (
             b"from elevator_sim.allocators import Allocator\n\n"

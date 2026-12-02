@@ -59,6 +59,7 @@ class Elevator:
         self.door_obstructed: bool = False
 
         self.stop_queue: list[int] = []
+        self.parking_target_floor: int | None = None
         self.onboard: list[CallRequest] = []
         self.assigned_waiting: list[CallRequest] = []
 
@@ -150,12 +151,25 @@ class Elevator:
 
     def set_stop_queue(self, new_queue: Sequence[int]) -> None:
         """Replace stop_queue, compressing consecutive duplicate floors."""
+        self.parking_target_floor = None
         self.stop_queue = _compress_consecutive(new_queue)
         self._standalone_calls.clear()
         self._has_custom_stop_override = True
 
+    def set_parking_target(self, floor: int | None) -> None:
+        """Set or clear a preemptible idle-parking target floor (no door cycle)."""
+        if floor is not None and not (
+            self.building_cfg.min_floor <= floor <= self.building_cfg.max_floor
+        ):
+            raise ValueError(
+                f"parking target floor ({floor}) outside "
+                f"[{self.building_cfg.min_floor}, {self.building_cfg.max_floor}]"
+            )
+        self.parking_target_floor = floor
+
     def assign_call(self, request: CallRequest, use_default_look: bool = True) -> None:
         """Assign a waiting Destination Dispatch call to this elevator."""
+        self.parking_target_floor = None
         request.assigned_elevator_id = self.id
         if request.state is CallState.PENDING:
             request.state = CallState.WAITING
@@ -367,15 +381,26 @@ class Elevator:
         ):
             raise ValueError(f"dt must be a finite number > 0, got {dt!r}")
         if self.state is ElevatorState.IDLE:
-            if not self.stop_queue:
-                self.direction = Direction.IDLE
-                return []
-            target_m = self.building_cfg.floor_to_meters(self.stop_queue[0])
-            if abs(target_m - self.position_m) <= _POSITION_EPS_M:
-                self._arrive_at_stop(target_m, doors_cfg)
-            else:
+            if self.stop_queue:
+                target_m = self.building_cfg.floor_to_meters(self.stop_queue[0])
+                if abs(target_m - self.position_m) <= _POSITION_EPS_M:
+                    self._arrive_at_stop(target_m, doors_cfg)
+                else:
+                    self.direction = Direction.UP if target_m > self.position_m else Direction.DOWN
+                    self.state = ElevatorState.ACCELERATING
+            elif self.parking_target_floor is not None:
+                target_m = self.building_cfg.floor_to_meters(self.parking_target_floor)
+                if abs(target_m - self.position_m) <= _POSITION_EPS_M:
+                    self.position_m = target_m
+                    self.velocity_mps = 0.0
+                    self.direction = Direction.IDLE
+                    self.parking_target_floor = None
+                    return []
                 self.direction = Direction.UP if target_m > self.position_m else Direction.DOWN
                 self.state = ElevatorState.ACCELERATING
+            else:
+                self.direction = Direction.IDLE
+                return []
 
         if self.state in {
             ElevatorState.ACCELERATING,
@@ -396,22 +421,43 @@ class Elevator:
 
         return []
 
+    def _complete_stop_or_park(
+        self,
+        target_m: float,
+        doors_cfg: DoorsConfig,
+        is_parking: bool,
+    ) -> None:
+        if is_parking:
+            self._record_distance(abs(target_m - self.position_m))
+            self.position_m = target_m
+            self.velocity_mps = 0.0
+            self.direction = Direction.IDLE
+            self.state = ElevatorState.IDLE
+            self.parking_target_floor = None
+            return
+        self._arrive_at_stop(target_m, doors_cfg)
+
     def _step_motion(self, dt: float, doors_cfg: DoorsConfig) -> None:
         """Advance continuous trapezoidal/triangular motion by one fixed step ``dt``."""
-        if not self.stop_queue:
+        is_parking = False
+        if self.stop_queue:
+            target_m = self.building_cfg.floor_to_meters(self.stop_queue[0])
+        elif self.parking_target_floor is not None:
+            is_parking = True
+            target_m = self.building_cfg.floor_to_meters(self.parking_target_floor)
+        else:
             self.velocity_mps = 0.0
             self.direction = Direction.IDLE
             self.state = ElevatorState.IDLE
             return
 
-        target_m = self.building_cfg.floor_to_meters(self.stop_queue[0])
         delta_m = target_m - self.position_m
         dist_m = abs(delta_m)
         a_max = self.elevators_cfg.acceleration_mps2
         v_max = self.elevators_cfg.max_speed_mps
 
         if dist_m <= _POSITION_EPS_M and abs(self.velocity_mps) <= a_max * dt + 0.05:
-            self._arrive_at_stop(target_m, doors_cfg)
+            self._complete_stop_or_park(target_m, doors_cfg, is_parking)
             return
 
         sign = 1.0 if delta_m >= 0.0 else -1.0
@@ -447,7 +493,7 @@ class Elevator:
                 (target_m - new_pos) * sign <= _POSITION_EPS_M
                 and abs(new_v) <= max(a_applied * dt + 0.05, 0.95)
             ) or (speed_after == 0.0 and abs(target_m - new_pos) <= 0.05):
-                self._arrive_at_stop(target_m, doors_cfg)
+                self._complete_stop_or_park(target_m, doors_cfg, is_parking)
                 return
 
             self.position_m = new_pos
@@ -460,7 +506,7 @@ class Elevator:
             new_v = sign * v_accel
             new_pos = prev_pos + 0.5 * (prev_v + new_v) * dt
             if (target_m - new_pos) * sign <= _POSITION_EPS_M and abs(new_v) <= a_max * dt + 0.05:
-                self._arrive_at_stop(target_m, doors_cfg)
+                self._complete_stop_or_park(target_m, doors_cfg, is_parking)
                 return
             self.position_m = new_pos
             self.velocity_mps = new_v
@@ -473,7 +519,7 @@ class Elevator:
         new_v = sign * v_max
         new_pos = prev_pos + new_v * dt
         if (target_m - new_pos) * sign <= _POSITION_EPS_M and abs(new_v) <= a_max * dt + 0.05:
-            self._arrive_at_stop(target_m, doors_cfg)
+            self._complete_stop_or_park(target_m, doors_cfg, is_parking)
             return
         self.position_m = new_pos
         self.velocity_mps = new_v

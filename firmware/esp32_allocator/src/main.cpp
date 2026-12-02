@@ -79,7 +79,7 @@ String process_json_command(const char* raw_json, size_t len) {
   if (std::strcmp(cmd, "ping") == 0) {
     JsonDocument health_doc;
     health_doc["status"] = "ok";
-    health_doc["algo"] = "esp32_smart_dd";
+    health_doc["algo"] = "esp32_optimal_dd";
     health_doc["heap_free"] = ESP.getFreeHeap();
     health_doc["alloc_count"] = g_alloc_count;
     String out;
@@ -118,10 +118,13 @@ String process_json_command(const char* raw_json, size_t len) {
     dst.id = e["id"] | idx;
     dst.floor_pos = e["fl"] | 0.0f;
     dst.dir = static_cast<int8_t>(e["dir"] | 0);
+    dst.velocity_mps = e["vel"] | 0.0f;
     dst.pax = e["pax"] | 0;
     dst.cap_pax = e["cap"] | 10;
     dst.weight_kg = e["wt"] | 0.0f;
     dst.cap_kg = e["cap_w"] | 800.0f;
+    dst.max_wait_s = e["max_w"] | 0.0f;
+    dst.doors_closing = std::strcmp(e["st"] | "", "DOORS_CLOSING") == 0;
     dst.stop_count = 0;
     JsonArrayConst stops = e["stops"].as<JsonArrayConst>();
     for (JsonVariantConst s : stops) {
@@ -143,7 +146,7 @@ String process_json_command(const char* raw_json, size_t len) {
   resp_doc["req_id"] = req.id;
   resp_doc["elevator_id"] = chosen_id;
   resp_doc["stop_queue_override"] = nullptr;
-  resp_doc["algo"] = "esp32_smart_dd";
+  resp_doc["algo"] = "esp32_optimal_dd";
   resp_doc["device_us"] = elapsed_us;
   resp_doc["heap_free"] = ESP.getFreeHeap();
 

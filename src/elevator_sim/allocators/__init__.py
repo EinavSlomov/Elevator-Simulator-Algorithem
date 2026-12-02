@@ -24,6 +24,7 @@ from elevator_sim.allocators.loader import (
     FunctionAllocatorAdapter,
     ProtectedAllocator,
 )
+from elevator_sim.allocators.optimal_dd import OptimalDDAllocator
 from elevator_sim.allocators.smart_dd import SmartDestinationDispatchAllocator
 
 BUILTIN_ALLOCATORS: dict[str, type[Allocator]] = {
@@ -31,6 +32,7 @@ BUILTIN_ALLOCATORS: dict[str, type[Allocator]] = {
     "nearest": NearestElevatorAllocator,
     "scan": SCANLookAllocator,
     "smart_dd": SmartDestinationDispatchAllocator,
+    "optimal_dd": OptimalDDAllocator,
 }
 
 
@@ -60,6 +62,7 @@ __all__ = [
     "FunctionAllocatorAdapter",
     "InvalidStopQueueOverrideWarning",
     "NearestElevatorAllocator",
+    "OptimalDDAllocator",
     "ProtectedAllocator",
     "SCANLookAllocator",
     "SmartDestinationDispatchAllocator",

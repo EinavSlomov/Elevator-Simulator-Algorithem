@@ -38,7 +38,7 @@ _MAX_PLUGIN_BYTES = 256 * 1024
 _MAX_REQUESTS_UPLOAD_BYTES = 10 * 1024 * 1024
 _MAX_SUB_QUEUE_SIZE = 64
 _MAX_STEPS_PER_TICK = 60
-_DEFAULT_BUILTIN_SLUGS: tuple[str, ...] = ("smart_dd", "scan", "nearest", "fcfs")
+_DEFAULT_BUILTIN_SLUGS: tuple[str, ...] = ("optimal_dd", "smart_dd", "scan", "nearest", "fcfs")
 
 
 @dataclass(slots=True)
@@ -108,7 +108,7 @@ class SimulationSession:
                 source="builtin",
                 factory=lambda s=slug: get_builtin_allocator(s),
             )
-        self.active_allocator_id: str = "smart_dd"
+        self.active_allocator_id: str = "optimal_dd"
 
         self.is_playing: bool = False
         self.speed: float = 1.0

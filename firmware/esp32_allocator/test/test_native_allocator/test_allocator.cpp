@@ -95,6 +95,62 @@ void test_max_16_elevators_boundary() {
   assert(select_best_elevator(req, bldg) == 15);
 }
 
+void test_anti_starvation_max_wait_and_braking_vel() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 2;
+
+  // E0 has a 45s-old waiting call and is moving fast (2.5 m/s) just past floor 4.
+  bldg.elevators[0].id = 0;
+  bldg.elevators[0].floor_pos = 3.6f;
+  bldg.elevators[0].dir = 1;
+  bldg.elevators[0].velocity_mps = 2.5f;
+  bldg.elevators[0].pax = 2;
+  bldg.elevators[0].max_wait_s = 45.0f;
+  bldg.elevators[0].stop_count = 1;
+  bldg.elevators[0].stops[0] = 8;
+
+  // E1 is at floor 2 going UP with no starving calls.
+  bldg.elevators[1].id = 1;
+  bldg.elevators[1].floor_pos = 2.0f;
+  bldg.elevators[1].dir = 1;
+  bldg.elevators[1].velocity_mps = 1.0f;
+  bldg.elevators[1].pax = 1;
+  bldg.elevators[1].max_wait_s = 0.0f;
+  bldg.elevators[1].stop_count = 1;
+  bldg.elevators[1].stops[0] = 9;
+
+  CompactRequest req;
+  req.id = 5;
+  req.src = 4;
+  req.target = 10;
+  assert(select_best_elevator(req, bldg) == 1);
+}
+
+void test_doors_closing_guard_prefers_open_idle_car() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 2;
+
+  bldg.elevators[0].id = 0;
+  bldg.elevators[0].floor_pos = 0.0f;
+  bldg.elevators[0].dir = 1;
+  bldg.elevators[0].pax = 3;
+  bldg.elevators[0].doors_closing = true;
+  bldg.elevators[0].stop_count = 1;
+  bldg.elevators[0].stops[0] = 8;
+
+  bldg.elevators[1].id = 1;
+  bldg.elevators[1].floor_pos = 0.0f;
+  bldg.elevators[1].dir = 0;
+  bldg.elevators[1].pax = 0;
+  bldg.elevators[1].doors_closing = false;
+
+  CompactRequest req;
+  req.id = 6;
+  req.src = 0;
+  req.target = 7;
+  assert(select_best_elevator(req, bldg) == 1);
+}
+
 }  // namespace
 
 int main() {
@@ -102,6 +158,8 @@ int main() {
   test_grouping_bonus_prefers_co_destination();
   test_overload_penalty_avoids_full_car();
   test_max_16_elevators_boundary();
+  test_anti_starvation_max_wait_and_braking_vel();
+  test_doors_closing_guard_prefers_open_idle_car();
   std::puts("All ESP32 native allocator logic tests passed.");
   return 0;
 }

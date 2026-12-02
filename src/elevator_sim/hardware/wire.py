@@ -34,20 +34,30 @@ def encode_allocation_dict(
 ) -> dict[str, Any]:
     """Encode an allocation snapshot pair into the compact ESP32 JSON dictionary."""
     floor_h = building.floor_height_m if building.floor_height_m > 0.0 else 3.5
-    elevs_payload = [
-        {
-            "id": elev.id,
-            "fl": round(elev.position_m / floor_h, 2),
-            "dir": int(elev.direction),
-            "st": str(elev.state),
-            "pax": elev.passenger_count,
-            "cap": elev.capacity_passengers,
-            "wt": round(elev.current_weight_kg, 1),
-            "cap_w": round(elev.capacity_kg, 1),
-            "stops": list(elev.stop_queue[:_MAX_ELEVATOR_STOPS_ON_WIRE]),
-        }
-        for elev in building.elevators
-    ]
+    elevs_payload = []
+    for elev in building.elevators:
+        max_wait_s = max(
+            (
+                max(0.0, building.current_time_s - r.call_time)
+                for r in elev.assigned_waiting_requests
+            ),
+            default=0.0,
+        )
+        elevs_payload.append(
+            {
+                "id": elev.id,
+                "fl": round(elev.position_m / floor_h, 2),
+                "dir": int(elev.direction),
+                "st": str(elev.state),
+                "vel": round(elev.velocity_mps, 3),
+                "pax": elev.passenger_count,
+                "cap": elev.capacity_passengers,
+                "wt": round(elev.current_weight_kg, 1),
+                "cap_w": round(elev.capacity_kg, 1),
+                "max_w": round(max_wait_s, 2),
+                "stops": list(elev.stop_queue[:_MAX_ELEVATOR_STOPS_ON_WIRE]),
+            }
+        )
     return {
         "v": WIRE_SCHEMA_VERSION,
         "req": {

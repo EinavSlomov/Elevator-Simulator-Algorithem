@@ -85,6 +85,13 @@ class Allocator(ABC):
     def on_tick(self, building: BuildingSnapshot) -> None:  # noqa: B027
         """Optional observation-only hook invoked once per simulation tick."""
 
+    def get_idle_parking_targets(
+        self,
+        building: BuildingSnapshot,
+    ) -> dict[int, int] | None:
+        """Optional hook returning {elevator_id: target_floor} for idle repositioning."""
+        return None
+
 
 def normalize_allocation_decision(
     raw: AllocationDecision | int,
