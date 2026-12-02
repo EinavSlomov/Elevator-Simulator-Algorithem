@@ -46,11 +46,16 @@ class RequestGenerator:
             floor for floor in self._all_floors if floor != self._lobby_floor
         )
 
+    def _resolve_seed(self, seed: int | None) -> int:
+        if seed is None:
+            return self.config.simulation.random_seed
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError(f"seed must be an int or None, got {seed!r}")
+        return seed
+
     def generate(self, seed: int | None = None) -> list[CallRequest]:
         """Generate chronologically sorted CallRequest instances for this configuration."""
-        effective_seed = (
-            seed if seed is not None else self.config.simulation.random_seed
-        )
+        effective_seed = self._resolve_seed(seed)
         rng = random.Random(effective_seed)
         timestamps = self._sample_arrival_times(rng)
         if not timestamps:
@@ -81,10 +86,10 @@ class RequestGenerator:
             )
         return requests
 
-    def summary(self) -> dict[str, Any]:
+    def summary(self, seed: int | None = None) -> dict[str, Any]:
         """Return seed, scaling metrics, profile, and duration metadata for UI/benchmarks."""
         return {
-            "seed": self.config.simulation.random_seed,
+            "seed": self._resolve_seed(seed),
             "profile": self.config.traffic.profile.value,
             "difficulty": self.config.traffic.difficulty.value,
             "duration_s": self.config.traffic.duration_s,
@@ -140,7 +145,11 @@ class RequestGenerator:
             )
         else:
             raw_w = avg_w * passenger_count
-        return round(min(raw_w, self.config.elevators.capacity_kg), 2)
+        clamped = min(raw_w, self.config.elevators.capacity_kg)
+        rounded = round(clamped, 2)
+        if rounded <= 0.0 or rounded > self.config.elevators.capacity_kg:
+            return clamped
+        return rounded
 
     def _pick_distinct_pair(
         self, rng: random.Random, floors: tuple[int, ...]

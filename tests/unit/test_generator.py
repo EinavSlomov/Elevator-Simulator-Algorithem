@@ -1,6 +1,8 @@
 import random
 from pathlib import Path
 
+import pytest
+
 from elevator_sim.core.building import Building
 from elevator_sim.core.config import (
     BuildingConfig,
@@ -216,3 +218,79 @@ def test_tight_weight_cap_and_short_zero_std_configs() -> None:
         assert req.weight_kg == 70.0
         assert 0.0 <= req.call_time < 1.0
         short_bldg.validate_request(req)
+
+
+def test_weight_rounding_never_exceeds_fractional_capacity_kg_or_rounds_to_zero() -> None:
+    fractional_cfg = SimulationConfig(
+        building=BuildingConfig(min_floor=0, max_floor=5, lobby_floor=0),
+        elevators=ElevatorsConfig(count=2, capacity_passengers=4, capacity_kg=299.996),
+        traffic=TrafficConfig(
+            difficulty=TrafficDifficulty.EXTREME,
+            duration_s=120.0,
+            avg_passenger_weight_kg=74.99,
+            weight_std_kg=25.0,
+            group_arrival_probability=1.0,
+            max_group_size=4,
+        ),
+    )
+    fractional_bldg = Building(fractional_cfg)
+    fractional_reqs = RequestGenerator(fractional_cfg).generate(seed=1)
+    assert len(fractional_reqs) > 0
+    for req in fractional_reqs:
+        assert 0.0 < req.weight_kg <= 299.996
+        fractional_bldg.validate_request(req)
+
+    tiny_cfg = SimulationConfig(
+        building=BuildingConfig(min_floor=0, max_floor=3, lobby_floor=0),
+        elevators=ElevatorsConfig(count=1, capacity_passengers=2, capacity_kg=0.004),
+        traffic=TrafficConfig(
+            duration_s=120.0,
+            avg_passenger_weight_kg=0.001,
+            weight_std_kg=0.0,
+            group_arrival_probability=0.0,
+            max_group_size=1,
+        ),
+    )
+    tiny_bldg = Building(tiny_cfg)
+    tiny_reqs = RequestGenerator(tiny_cfg).generate(seed=2)
+    assert len(tiny_reqs) > 0
+    for req in tiny_reqs:
+        assert 0.0 < req.weight_kg <= 0.004
+        tiny_bldg.validate_request(req)
+
+
+def test_seed_validation_rejects_bool_and_summary_supports_seed_override() -> None:
+    cfg = SimulationConfig.from_json_file(CONFIGS_DIR / "default_building.json")
+    gen = RequestGenerator(cfg)
+
+    with pytest.raises(ValueError):
+        gen.generate(seed=True)
+    with pytest.raises(ValueError):
+        gen.generate(seed="42")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        gen.summary(seed=False)
+
+    assert gen.summary()["seed"] == cfg.simulation.random_seed
+    assert gen.summary(seed=999)["seed"] == 999
+
+
+def test_empirical_passenger_rate_calibrates_with_group_size() -> None:
+    cal_cfg = SimulationConfig(
+        building=BuildingConfig(min_floor=0, max_floor=10, lobby_floor=0),
+        elevators=ElevatorsConfig(count=4, capacity_passengers=10, capacity_kg=800.0),
+        traffic=TrafficConfig(
+            profile=TrafficProfile.INTERFLOOR_RANDOM,
+            difficulty=TrafficDifficulty.NORMAL,
+            duration_s=1000.0,
+            group_arrival_probability=1.0,
+            max_group_size=4,
+        ),
+    )
+    gen = RequestGenerator(cal_cfg)
+    tot_pax = sum(
+        sum(r.passenger_count for r in gen.generate(seed=seed))
+        for seed in range(1, 6)
+    )
+    emp_pps = tot_pax / 5000.0
+    ratio = emp_pps / gen.scaling_metrics.base_passenger_rate_pps
+    assert 0.85 <= ratio <= 1.15

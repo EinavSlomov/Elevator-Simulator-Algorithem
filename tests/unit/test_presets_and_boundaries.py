@@ -174,6 +174,7 @@ def test_core_public_exports() -> None:
 def _assert_directory_imports_isolated(
     directory: Path,
     forbidden_internal_prefixes: tuple[str, ...],
+    allowed_internal_prefixes: tuple[str, ...],
     *,
     allowed_top_level: set[str] | None = None,
 ) -> None:
@@ -185,7 +186,12 @@ def _assert_directory_imports_isolated(
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names = [alias.name for alias in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
+            elif isinstance(node, ast.ImportFrom):
+                assert node.level <= 1, (
+                    f"Forbidden upward relative import (level={node.level}) in {py_file}"
+                )
+                if not node.module:
+                    continue
                 names = [node.module]
             else:
                 continue
@@ -198,6 +204,11 @@ def _assert_directory_imports_isolated(
                 assert not mod_name.startswith(forbidden_internal_prefixes), (
                     f"Forbidden upward import '{mod_name}' in {py_file}"
                 )
+                if mod_name == "elevator_sim" or mod_name.startswith("elevator_sim."):
+                    assert mod_name in allowed_internal_prefixes or any(
+                        mod_name.startswith(f"{prefix}.")
+                        for prefix in allowed_internal_prefixes
+                    ), f"Disallowed internal import '{mod_name}' in {py_file}"
                 if allowed_top_level is not None:
                     assert top_level in allowed_top_level, (
                         f"Disallowed non-stdlib/non-core import '{mod_name}' in {py_file}"
@@ -205,7 +216,11 @@ def _assert_directory_imports_isolated(
 
 
 def test_core_has_zero_web_or_hardware_imports() -> None:
-    _assert_directory_imports_isolated(CORE_DIR, FORBIDDEN_CORE_INTERNAL_PREFIXES)
+    _assert_directory_imports_isolated(
+        CORE_DIR,
+        FORBIDDEN_CORE_INTERNAL_PREFIXES,
+        ("elevator_sim.core",),
+    )
 
 
 def test_generator_public_exports() -> None:
@@ -236,6 +251,7 @@ def test_generator_has_zero_web_hardware_or_upward_imports() -> None:
     _assert_directory_imports_isolated(
         GENERATOR_DIR,
         FORBIDDEN_GENERATOR_INTERNAL_PREFIXES,
+        ("elevator_sim.core", "elevator_sim.generator"),
         allowed_top_level=allowed,
     )
 

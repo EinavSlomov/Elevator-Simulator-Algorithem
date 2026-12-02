@@ -22,6 +22,9 @@ REQUEST_CSV_HEADER: tuple[str, ...] = (
     "passenger_count",
     "weight_kg",
 )
+_ALLOWED_REQUEST_FIELDS: frozenset[str] = frozenset(
+    {"id", "call_time", "time", "src", "target", "passenger_count", "weight_kg"}
+)
 
 __all__ = [
     "REQUEST_CSV_HEADER",
@@ -115,6 +118,11 @@ def _parse_raw_records(
     seen_explicit: set[int] = set()
     for idx, row in enumerate(records, start=1):
         row_label = f"row {idx}"
+        unknown_fields = set(row.keys()) - _ALLOWED_REQUEST_FIELDS
+        if unknown_fields:
+            raise ValueError(
+                f"{row_label}: unknown request field(s): {sorted(unknown_fields)}"
+            )
         raw_id = row.get("id")
         if _is_blank(raw_id):
             explicit_ids.append(None)
@@ -172,8 +180,17 @@ def _parse_raw_records(
     return parsed_requests
 
 
+def _validate_unique_request_ids(requests: Sequence[CallRequest]) -> None:
+    seen_ids: set[int] = set()
+    for req in requests:
+        if req.id in seen_ids:
+            raise ValueError(f"Cannot serialize duplicate request id {req.id}")
+        seen_ids.add(req.id)
+
+
 def requests_to_csv_string(requests: Sequence[CallRequest]) -> str:
     """Serialize CallRequest objects into canonical 6-column LF CSV text."""
+    _validate_unique_request_ids(requests)
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(REQUEST_CSV_HEADER)
@@ -222,6 +239,11 @@ def load_requests_csv(
         reader.fieldnames = cleaned_headers
 
         header_set = set(cleaned_headers)
+        unknown_headers = header_set - _ALLOWED_REQUEST_FIELDS
+        if unknown_headers:
+            raise ValueError(
+                f"CSV file {source} contains unknown column(s): {sorted(unknown_headers)}"
+            )
         if "src" not in header_set or "target" not in header_set:
             raise ValueError(f"CSV file {source} must contain 'src' and 'target' columns")
         if "call_time" not in header_set and "time" not in header_set:
@@ -252,6 +274,7 @@ def requests_to_json_dict(
     config: SimulationConfig | None = None,
 ) -> dict[str, Any]:
     """Serialize CallRequest objects into a metadata-annotated JSON envelope."""
+    _validate_unique_request_ids(requests)
     return {
         "schema_version": "1.0",
         "config_hash": config.config_hash() if config is not None else None,
@@ -297,6 +320,17 @@ def load_requests_json(
         raw_items = payload
     elif isinstance(payload, dict) and isinstance(payload.get("requests"), list):
         raw_items = payload["requests"]
+        if "schema_version" in payload and payload["schema_version"] != "1.0":
+            raise ValueError(
+                f"JSON file {source} unsupported schema_version {payload['schema_version']!r}"
+            )
+        if "request_count" in payload:
+            rc = payload["request_count"]
+            if isinstance(rc, bool) or not isinstance(rc, int) or rc != len(raw_items):
+                raise ValueError(
+                    f"JSON file {source} request_count ({rc!r}) does not match "
+                    f"requests length ({len(raw_items)})"
+                )
     else:
         raise ValueError(
             f"JSON file {source} must be a list of requests or an object with a 'requests' list"

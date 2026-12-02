@@ -154,4 +154,8 @@ def test_intensity_curves_bounded_by_analytical_upper_bound() -> None:
     with pytest.raises(ValueError):
         profile_intensity_factor(TrafficProfile.STRESS_WAVE, -0.01, TrafficDifficulty.NORMAL)
     with pytest.raises(ValueError):
+        profile_intensity_factor(TrafficProfile.STRESS_WAVE, True, TrafficDifficulty.NORMAL)
+    with pytest.raises(ValueError):
         composite_wave_phase(1.01)
+    with pytest.raises(ValueError):
+        composite_wave_phase(False)

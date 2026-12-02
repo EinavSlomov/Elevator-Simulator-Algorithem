@@ -49,9 +49,14 @@ class FleetScalingMetrics:
 
 
 def _validate_unit_interval(u: float) -> float:
-    if not math.isfinite(u) or not (0.0 <= u <= 1.0):
+    if (
+        isinstance(u, bool)
+        or not isinstance(u, (int, float))
+        or not math.isfinite(u)
+        or not (0.0 <= u <= 1.0)
+    ):
         raise ValueError(f"Normalized time u must lie in [0.0, 1.0], got {u!r}")
-    return u
+    return float(u)
 
 
 def estimate_round_trip_time_s(

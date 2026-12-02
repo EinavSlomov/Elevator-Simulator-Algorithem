@@ -11,6 +11,7 @@ from elevator_sim.generator.io import (
     load_requests_csv,
     load_requests_json,
     requests_to_csv_string,
+    requests_to_json_dict,
     save_requests,
     save_requests_csv,
     save_requests_json,
@@ -162,3 +163,87 @@ def test_io_rejects_malformed_requests_and_config_violations(tmp_path: Path) -> 
     bad_json.write_text("{not valid json", encoding="utf-8")
     with pytest.raises(ValueError):
         load_requests_json(bad_json)
+
+
+def test_empty_request_stream_round_trips_csv_and_json(tmp_path: Path) -> None:
+    cfg = SimulationConfig.from_json_file(CONFIGS_DIR / "default_building.json")
+
+    csv_p = tmp_path / "empty.csv"
+    save_requests_csv([], csv_p)
+    assert load_requests_csv(csv_p) == []
+
+    json_p = tmp_path / "empty.json"
+    save_requests_json([], json_p, config=cfg)
+    assert json.loads(json_p.read_text(encoding="utf-8"))["request_count"] == 0
+    assert load_requests_json(json_p, config=cfg) == []
+
+
+def test_io_rejects_unknown_fields_corrupt_envelope_and_duplicate_save_ids(
+    tmp_path: Path,
+) -> None:
+    typo_csv = tmp_path / "typo_cols.csv"
+    typo_csv.write_text(
+        "id,call_time,src,target,passanger_count,wieght_kg\n"
+        "1,0.5,0,5,4,300.0\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError):
+        load_requests_csv(typo_csv)
+
+    typo_json = tmp_path / "typo_keys.json"
+    typo_json.write_text(
+        json.dumps([{"time": 1.0, "src": 0, "target": 5, "passengers": 4}]),
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError):
+        load_requests_json(typo_json)
+
+    bad_ver = tmp_path / "bad_ver.json"
+    bad_ver.write_text(
+        json.dumps({"schema_version": "2.0", "requests": []}),
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError):
+        load_requests_json(bad_ver)
+
+    bad_count = tmp_path / "bad_count.json"
+    bad_count.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "request_count": 5,
+                "requests": [{"time": 1.0, "src": 0, "target": 5}],
+            }
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError):
+        load_requests_json(bad_count)
+
+    bool_count = tmp_path / "bool_count.json"
+    bool_count.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "request_count": True,
+                "requests": [{"time": 1.0, "src": 0, "target": 5}],
+            }
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError):
+        load_requests_json(bool_count)
+
+    dup_reqs = [
+        CallRequest(id=1, call_time=0.5, src=0, target=4),
+        CallRequest(id=1, call_time=1.0, src=2, target=0),
+    ]
+    with pytest.raises(ValueError):
+        requests_to_csv_string(dup_reqs)
+    with pytest.raises(ValueError):
+        requests_to_json_dict(dup_reqs)
