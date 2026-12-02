@@ -19,6 +19,11 @@ from elevator_sim.allocators.baselines import (
     NearestElevatorAllocator,
     SCANLookAllocator,
 )
+from elevator_sim.allocators.loader import (
+    AlgorithmLoader,
+    FunctionAllocatorAdapter,
+    ProtectedAllocator,
+)
 from elevator_sim.allocators.smart_dd import SmartDestinationDispatchAllocator
 
 BUILTIN_ALLOCATORS: dict[str, type[Allocator]] = {
@@ -44,6 +49,7 @@ def get_builtin_allocator(name: str) -> Allocator:
 __all__ = [
     "AlgorithmExecutionError",
     "AlgorithmLoadError",
+    "AlgorithmLoader",
     "AlgorithmTimeoutError",
     "AllocationDecision",
     "Allocator",
@@ -51,8 +57,10 @@ __all__ = [
     "AllocatorProtocol",
     "BUILTIN_ALLOCATORS",
     "FCFSAllocator",
+    "FunctionAllocatorAdapter",
     "InvalidStopQueueOverrideWarning",
     "NearestElevatorAllocator",
+    "ProtectedAllocator",
     "SCANLookAllocator",
     "SmartDestinationDispatchAllocator",
     "get_builtin_allocator",
