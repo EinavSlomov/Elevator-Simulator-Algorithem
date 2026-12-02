@@ -332,3 +332,41 @@ def test_esp32_ble_in_process_hil_simulation_parity() -> None:
         _assert_item10_conservation(engine.recorder.to_item10_csv_string(), total_pax, len(reqs))
     finally:
         alloc.close()
+
+
+def test_cli_resolves_and_runs_esp32_wifi_against_loopback_server(tmp_path: Path) -> None:
+    from elevator_sim import cli
+
+    server, port = _start_esp32_http_twin()
+    out_json = tmp_path / "bench.json"
+    out_logs = tmp_path / "logs"
+    try:
+        rc = cli.main(
+            [
+                "--config",
+                str(CONFIGS_DIR / "stress_small_2elev.json"),
+                "--allocator",
+                "smart_dd,esp32",
+                "--esp32-transport",
+                "wifi_http",
+                "--esp32-host",
+                "127.0.0.1",
+                "--esp32-port",
+                str(port),
+                "--esp32-timeout-ms",
+                "500",
+                "--out-json",
+                str(out_json),
+                "--out-log",
+                str(out_logs),
+            ]
+        )
+        assert rc == 0
+        payload = json.loads(out_json.read_text(encoding="utf-8"))
+        names = [item["algorithm_name"] for item in payload["results"]]
+        assert names == ["SmartDestinationDispatchAllocator", "ESP32HardwareAllocator"]
+        assert all(item["unserved_requests"] == 0 for item in payload["results"])
+        assert (out_logs / "esp32hardwareallocator_item10.csv").is_file()
+    finally:
+        server.shutdown()
+        server.server_close()

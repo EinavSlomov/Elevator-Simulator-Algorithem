@@ -315,6 +315,7 @@ def test_cli_has_zero_web_or_hardware_imports() -> None:
             "elevator_sim.core",
             "elevator_sim.generator",
             "elevator_sim.allocators",
+            "elevator_sim.hardware",
         ),
         allowed_top_level=allowed,
     )
@@ -345,6 +346,8 @@ def test_web_public_exports_and_hardware_isolation() -> None:
         "AllocatorListResponse",
         "BenchmarkRunRequest",
         "BenchmarkRunResponse",
+        "ESP32RegisterRequest",
+        "ESP32StatusResponse",
         "GenerateRequestsResponse",
         "KioskAssignmentPayload",
         "KioskCallRequest",

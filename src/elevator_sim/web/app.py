@@ -30,6 +30,8 @@ from elevator_sim.web.schemas import (
     AllocatorListResponse,
     BenchmarkRunRequest,
     BenchmarkRunResponse,
+    ESP32RegisterRequest,
+    ESP32StatusResponse,
     GenerateRequestsResponse,
     SelectAllocatorRequest,
     WsCommandMessage,
@@ -166,6 +168,17 @@ def create_app(
             return await active_session.select_allocator(body.allocator_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/allocators/esp32", response_model=ESP32StatusResponse)
+    async def register_esp32(body: ESP32RegisterRequest) -> ESP32StatusResponse:
+        try:
+            return await active_session.register_esp32_allocator(body)
+        except (AllocatorError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/allocators/esp32/status", response_model=ESP32StatusResponse)
+    async def get_esp32_status(allocator_id: str = "esp32") -> ESP32StatusResponse:
+        return await active_session.get_esp32_status(allocator_id)
 
     @app.post("/api/benchmark", response_model=BenchmarkRunResponse)
     async def run_benchmark(

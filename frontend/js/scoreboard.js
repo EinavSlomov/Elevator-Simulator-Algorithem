@@ -15,6 +15,16 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
   const pluginFileInput = document.getElementById("plugin-file-input");
   const uploadPluginBtn = document.getElementById("btn-upload-plugin");
   const pluginErrorBox = document.getElementById("plugin-error-box");
+  const esp32Transport = document.getElementById("esp32-transport");
+  const esp32WifiFields = document.getElementById("esp32-wifi-fields");
+  const esp32BleFields = document.getElementById("esp32-ble-fields");
+  const esp32Host = document.getElementById("esp32-host");
+  const esp32Port = document.getElementById("esp32-port");
+  const esp32BleName = document.getElementById("esp32-ble-name");
+  const esp32TimeoutMs = document.getElementById("esp32-timeout-ms");
+  const connectEsp32Btn = document.getElementById("btn-connect-esp32");
+  const esp32StatusPill = document.getElementById("esp32-status-pill");
+  const esp32TelemetryLine = document.getElementById("esp32-telemetry-line");
   const runBenchmarkBtn = document.getElementById("btn-run-benchmark");
   const benchmarkStatus = document.getElementById("benchmark-status");
   const benchmarkTbody = document.getElementById("benchmark-tbody");
@@ -38,7 +48,12 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
     for (const item of registeredAllocators) {
       const opt = document.createElement("option");
       opt.value = item.id;
-      const tag = item.source === "uploaded" ? " [py]" : "";
+      const tag =
+        item.source === "uploaded"
+          ? " [py]"
+          : item.source === "hardware"
+            ? " [hw]"
+            : "";
       opt.textContent = `${item.name} (${item.id})${tag}`;
       allocatorSelect.appendChild(opt);
     }
@@ -202,8 +217,88 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
     }
   });
 
+  function updateHardwareTelemetry(tel) {
+    if (!esp32TelemetryLine || !esp32StatusPill) {
+      return;
+    }
+    if (!tel) {
+      return;
+    }
+    const rttText =
+      typeof tel.last_rtt_ms === "number" ? `${tel.last_rtt_ms.toFixed(1)} ms` : "-- ms";
+    const hits = Number(tel.hardware_hits || 0);
+    const fallbacks = Number(tel.fallback_count || 0);
+    esp32TelemetryLine.textContent = `RTT: ${rttText} | Hits: ${hits} | Fallbacks: ${fallbacks}`;
+    esp32StatusPill.classList.remove("ok", "warn");
+    if (tel.circuit_open || fallbacks > hits) {
+      esp32StatusPill.textContent = "Fallback Mode";
+      esp32StatusPill.classList.add("warn");
+    } else if (tel.connected) {
+      esp32StatusPill.textContent = "Connected";
+      esp32StatusPill.classList.add("ok");
+    }
+  }
+
+  if (esp32Transport) {
+    esp32Transport.addEventListener("change", () => {
+      const isBle = esp32Transport.value === "ble_uart";
+      if (esp32WifiFields) {
+        esp32WifiFields.classList.toggle("hidden", isBle);
+      }
+      if (esp32BleFields) {
+        esp32BleFields.classList.toggle("hidden", !isBle);
+      }
+    });
+  }
+
+  if (connectEsp32Btn) {
+    connectEsp32Btn.addEventListener("click", async () => {
+      connectEsp32Btn.disabled = true;
+      setPluginError("");
+      try {
+        const body = {
+          transport: esp32Transport ? esp32Transport.value : "wifi_http",
+          host: esp32Host ? esp32Host.value.trim() : "192.168.4.1",
+          port: Number(esp32Port ? esp32Port.value : 80),
+          ble_device_name: esp32BleName ? esp32BleName.value.trim() : "ElevatorESP32",
+          timeout_ms: Number(esp32TimeoutMs ? esp32TimeoutMs.value : 250),
+          select_immediately: true,
+        };
+        const resp = await fetch("/api/allocators/esp32", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!resp.ok) {
+          throw new Error(await readErrorDetail(resp));
+        }
+        const status = await resp.json();
+        if (esp32StatusPill) {
+          esp32StatusPill.classList.remove("ok", "warn");
+          esp32StatusPill.textContent = status.health_ok ? "Connected" : "Fallback Mode";
+          esp32StatusPill.classList.add(status.health_ok ? "ok" : "warn");
+        }
+        if (esp32TelemetryLine) {
+          esp32TelemetryLine.textContent = status.detail || "ESP32 registered";
+        }
+        await refreshAllocators();
+        if (status.allocator_id) {
+          allocatorSelect.value = status.allocator_id;
+          if (onAllocatorChanged) {
+            onAllocatorChanged({ id: status.allocator_id, name: "ESP32HardwareAllocator" });
+          }
+        }
+      } catch (err) {
+        setPluginError(String(err.message || err));
+      } finally {
+        connectEsp32Btn.disabled = false;
+      }
+    });
+  }
+
   return {
     refreshAllocators,
     syncActiveId,
+    updateHardwareTelemetry,
   };
 }

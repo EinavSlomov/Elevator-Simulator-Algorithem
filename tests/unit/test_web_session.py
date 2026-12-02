@@ -152,3 +152,92 @@ def test_session_playback_50x_step_kiosk_reset_and_csv_export() -> None:
             session.close()
 
     asyncio.run(_run())
+
+
+def test_session_register_esp32_allocator_and_telemetry_lifecycle() -> None:
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from elevator_sim.web.schemas import ESP32RegisterRequest
+
+    class _Twin(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            if self.path == "/health":
+                body = b'{"status":"ok","algo":"esp32_smart_dd"}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def do_POST(self) -> None:  # noqa: N802
+            n = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(n)
+            if self.path == "/allocate":
+                req = json.loads(raw.decode("utf-8"))
+                out = json.dumps(
+                    {
+                        "req_id": req["req"]["id"],
+                        "elevator_id": 0,
+                        "algo": "esp32_smart_dd",
+                        "device_us": 220,
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Twin)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = int(server.server_address[1])
+
+    async def _run() -> None:
+        cfg = SimulationConfig.from_json_file(CONFIGS_DIR / "stress_small_2elev.json")
+        short_cfg = cfg.model_copy(
+            update={"traffic": cfg.traffic.model_copy(update={"duration_s": 5.0})}
+        )
+        session = SimulationSession(initial_config=short_cfg)
+        try:
+            status = await session.register_esp32_allocator(
+                ESP32RegisterRequest(
+                    transport="wifi_http",
+                    host="127.0.0.1",
+                    port=port,
+                    timeout_ms=500.0,
+                    select_immediately=True,
+                )
+            )
+            assert status.registered is True
+            assert status.allocator_id == "esp32"
+            assert status.health_ok is True
+
+            listing = await session.list_allocators()
+            hw_entries = [item for item in listing.allocators if item.id == "esp32"]
+            assert len(hw_entries) == 1
+            assert hw_entries[0].source == "hardware"
+            assert listing.active_allocator_id == "esp32"
+
+            kiosk = await session.handle_kiosk_call(src=0, target=7, passenger_count=1)
+            assert kiosk["assigned_elevator_id"] == 0
+            frame = await session.get_frame_payload()
+            assert frame["hardware_telemetry"] is not None
+            assert frame["hardware_telemetry"]["hardware_hits"] >= 1
+        finally:
+            session.close()
+            server.shutdown()
+            server.server_close()
+
+    asyncio.run(_run())

@@ -172,6 +172,7 @@ def test_static_frontend_and_vendored_three_assets_served() -> None:
         assert "importmap" in index_resp.text
         assert "/vendor/three.module.min.js" in index_resp.text
         assert "/js/main.js" in index_resp.text
+        assert "btn-connect-esp32" in index_resp.text
 
         for asset_path in (
             "/css/styles.css",
@@ -186,10 +187,106 @@ def test_static_frontend_and_vendored_three_assets_served() -> None:
             assert resp.status_code == 200, f"Expected 200 for {asset_path}"
             assert len(resp.content) > 0
 
+        scoreboard_resp = client.get("/js/scoreboard.js")
+        assert "updateHardwareTelemetry" in scoreboard_resp.text
+        assert "/api/allocators/esp32" in scoreboard_resp.text
+
         scene_resp = client.get("/js/scene3d.js")
         assert "createElevatorScene3D" in scene_resp.text
 
         orbit_resp = client.get("/vendor/OrbitControls.js")
         assert "from 'three';" in orbit_resp.text
         assert "https://" not in orbit_resp.text
+
+
+def test_esp32_rest_registration_benchmark_and_ws_telemetry() -> None:
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class _Twin(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            if self.path == "/health":
+                body = b'{"status":"ok","algo":"esp32_smart_dd"}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def do_POST(self) -> None:  # noqa: N802
+            n = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(n)
+            if self.path == "/allocate":
+                req = json.loads(raw.decode("utf-8"))
+                out = json.dumps(
+                    {
+                        "req_id": req["req"]["id"],
+                        "elevator_id": 1,
+                        "algo": "esp32_smart_dd",
+                        "device_us": 250,
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Twin)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = int(server.server_address[1])
+
+    try:
+        with _make_client() as client:
+            reg = client.post(
+                "/api/allocators/esp32",
+                json={
+                    "transport": "wifi_http",
+                    "host": "127.0.0.1",
+                    "port": port,
+                    "timeout_ms": 500.0,
+                    "select_immediately": True,
+                },
+            )
+            assert reg.status_code == 200
+            reg_body = reg.json()
+            assert reg_body["registered"] is True
+            assert reg_body["health_ok"] is True
+
+            status_resp = client.get("/api/allocators/esp32/status")
+            assert status_resp.status_code == 200
+            assert status_resp.json()["registered"] is True
+
+            with client.websocket_connect("/ws/sim") as ws:
+                init_frame = ws.receive_json()
+                assert init_frame["active_allocator_id"] == "esp32"
+                assert init_frame["hardware_telemetry"] is not None
+
+                ws.send_json({"cmd": "kiosk_call", "src": 0, "target": 6, "passenger_count": 1})
+                m1 = ws.receive_json()
+                m2 = ws.receive_json()
+                frame = m1 if m1["type"] == "frame" else m2
+                assert frame["hardware_telemetry"]["hardware_hits"] >= 1
+
+            bench = client.post(
+                "/api/benchmark",
+                json={"allocator_ids": ["smart_dd", "esp32"]},
+            )
+            assert bench.status_code == 200
+            results = bench.json()["results"]
+            assert len(results) == 2
+            assert all(r["unserved_requests"] == 0 for r in results)
+    finally:
+        server.shutdown()
+        server.server_close()
 

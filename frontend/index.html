@@ -307,6 +307,48 @@
             <div id="plugin-error-box" class="inline-error hidden"></div>
           </div>
 
+          <div id="esp32-panel" class="esp32-box">
+            <div class="panel-title-row">
+              <span class="field-label-inline">ESP32 Hardware Node (WiFi / BLE)</span>
+              <span id="esp32-status-pill" class="esp32-pill">Disconnected</span>
+            </div>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Transport</span>
+                <select id="esp32-transport">
+                  <option value="wifi_http" selected>WiFi HTTP</option>
+                  <option value="ble_uart">BLE UART</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Timeout (ms)</span>
+                <input id="esp32-timeout-ms" type="number" min="20" max="10000" step="10" value="250" />
+              </label>
+            </div>
+            <div id="esp32-wifi-fields" class="form-grid-2">
+              <label class="field">
+                <span>ESP32 Host / IP</span>
+                <input id="esp32-host" type="text" value="192.168.4.1" />
+              </label>
+              <label class="field">
+                <span>Port</span>
+                <input id="esp32-port" type="number" min="1" max="65535" value="80" />
+              </label>
+            </div>
+            <div id="esp32-ble-fields" class="hidden">
+              <label class="field">
+                <span>BLE Device Name</span>
+                <input id="esp32-ble-name" type="text" value="ElevatorESP32" />
+              </label>
+            </div>
+            <button id="btn-connect-esp32" class="btn btn-accent btn-block" type="button">
+              Connect &amp; Register ESP32
+            </button>
+            <div id="esp32-telemetry-line" class="esp32-telemetry">
+              RTT: -- ms | Hits: 0 | Fallbacks: 0
+            </div>
+          </div>
+
           <div class="benchmark-actions">
             <button id="btn-run-benchmark" class="btn btn-primary btn-block" type="button">
               Run Instant Benchmark (All Algorithms)

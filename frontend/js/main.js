@@ -324,6 +324,9 @@ function initApp() {
     if (frame.active_allocator_id) {
       scoreboard.syncActiveId(frame.active_allocator_id);
     }
+    if (typeof scoreboard.updateHardwareTelemetry === "function") {
+      scoreboard.updateHardwareTelemetry(frame.hardware_telemetry || null);
+    }
 
     if (frame.last_error) {
       showToast(frame.last_error);

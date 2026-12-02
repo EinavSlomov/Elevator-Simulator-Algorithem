@@ -12,6 +12,8 @@ __all__ = [
     "AllocatorListResponse",
     "BenchmarkRunRequest",
     "BenchmarkRunResponse",
+    "ESP32RegisterRequest",
+    "ESP32StatusResponse",
     "GenerateRequestsResponse",
     "KioskAssignmentPayload",
     "KioskCallRequest",
@@ -38,12 +40,39 @@ class GenerateRequestsResponse(_StrictApiModel):
 
 
 class AllocatorInfo(_StrictApiModel):
-    """Descriptor for a built-in or uploaded allocator registered in a session."""
+    """Descriptor for a built-in, uploaded, or hardware allocator in a session."""
 
     id: str
     name: str
     version: str
-    source: Literal["builtin", "uploaded"]
+    source: Literal["builtin", "uploaded", "hardware"]
+
+
+class ESP32RegisterRequest(_StrictApiModel):
+    """Request payload to configure and probe an ESP32 hardware allocator."""
+
+    allocator_id: str = Field(default="esp32", min_length=1)
+    transport: Literal["wifi_http", "ble_uart"] = "wifi_http"
+    host: str = Field(default="192.168.4.1", min_length=1)
+    port: StrictInt = Field(default=80, ge=1, le=65535)
+    ble_device_name: str = Field(default="ElevatorESP32", min_length=1)
+    ble_address: str | None = None
+    timeout_ms: float = Field(default=250.0, gt=0.0, le=10000.0)
+    fallback_on_error: bool = True
+    circuit_breaker_threshold: StrictInt = Field(default=5, ge=0)
+    circuit_breaker_cooldown_s: float = Field(default=5.0, ge=0.0)
+    select_immediately: bool = True
+
+
+class ESP32StatusResponse(_StrictApiModel):
+    """Connection health and telemetry status for a registered ESP32 node."""
+
+    registered: bool
+    allocator_id: str | None = None
+    health_ok: bool
+    detail: str
+    health: dict[str, Any] | None = None
+    telemetry: dict[str, Any] | None = None
 
 
 class AllocatorListResponse(_StrictApiModel):

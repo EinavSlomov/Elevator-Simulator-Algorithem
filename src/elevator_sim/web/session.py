@@ -21,10 +21,13 @@ from elevator_sim.allocators import (
 )
 from elevator_sim.core import CallRequest, SimulationConfig, SimulationEngine
 from elevator_sim.generator import RequestGenerator, load_requests, requests_to_json_dict
+from elevator_sim.hardware import ESP32HardwareConfig, create_esp32_allocator
 from elevator_sim.web.schemas import (
     AllocatorInfo,
     AllocatorListResponse,
     BenchmarkRunResponse,
+    ESP32RegisterRequest,
+    ESP32StatusResponse,
     GenerateRequestsResponse,
     KioskAssignmentPayload,
 )
@@ -43,7 +46,7 @@ class _RegisteredAllocator:
     id: str
     name: str
     version: str
-    source: Literal["builtin", "uploaded"]
+    source: Literal["builtin", "uploaded", "hardware"]
     factory: Callable[[], Allocator]
 
     def to_info(self) -> AllocatorInfo:
@@ -113,6 +116,8 @@ class SimulationSession:
         self._sim_accumulator_s: float = 0.0
         self._last_stop_event_idx: int = 0
         self._subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
+        self._esp32_configs: dict[str, ESP32HardwareConfig] = {}
+        self._esp32_last_health: dict[str, tuple[bool, str, dict[str, Any] | None]] = {}
 
         self.engine = SimulationEngine(
             self.config,
@@ -121,7 +126,10 @@ class SimulationSession:
         )
 
     def close(self) -> None:
-        """Clean up temporary plugin and upload storage."""
+        """Clean up active hardware transports and temporary storage."""
+        close_fn = getattr(self.engine.allocator, "close", None)
+        if callable(close_fn):
+            close_fn()
         self._temp_dir_obj.cleanup()
 
     def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
@@ -176,6 +184,8 @@ class SimulationSession:
         }
         frame["alighting_bursts"] = alighting_bursts
         frame["last_error"] = self.last_error
+        tel_fn = getattr(self.engine.allocator, "get_telemetry", None)
+        frame["hardware_telemetry"] = tel_fn() if callable(tel_fn) else None
         return frame
 
     def _reset_engine_unlocked(
@@ -191,6 +201,9 @@ class SimulationSession:
         self._last_stop_event_idx = 0
         self.last_error = None
         if rebuild:
+            old_close = getattr(self.engine.allocator, "close", None)
+            if callable(old_close):
+                old_close()
             allocator = self._allocators[self.active_allocator_id].factory()
             self.engine = SimulationEngine(self.config, allocator, self.requests)
         else:
@@ -343,6 +356,118 @@ class SimulationSession:
             self._publish(self._build_frame_unlocked())
             return entry.to_info()
 
+    async def register_esp32_allocator(
+        self,
+        req: ESP32RegisterRequest,
+        *,
+        allocator_factory: Callable[[], Allocator] | None = None,
+    ) -> ESP32StatusResponse:
+        hw_cfg = ESP32HardwareConfig(
+            transport=req.transport,
+            host=req.host,
+            port=req.port,
+            ble_device_name=req.ble_device_name,
+            ble_address=req.ble_address,
+            timeout_ms=req.timeout_ms,
+            fallback_on_error=req.fallback_on_error,
+            circuit_breaker_threshold=req.circuit_breaker_threshold,
+            circuit_breaker_cooldown_s=req.circuit_breaker_cooldown_s,
+        )
+        factory = (
+            allocator_factory
+            if allocator_factory is not None
+            else (lambda c=hw_cfg: create_esp32_allocator(c))
+        )
+
+        def _probe() -> tuple[str, str, bool, str, dict[str, Any] | None]:
+            probe_alloc = factory()
+            try:
+                health_fn = getattr(probe_alloc, "health_check", None)
+                if callable(health_fn):
+                    try:
+                        health_data = health_fn()
+                        return (
+                            probe_alloc.name,
+                            probe_alloc.version,
+                            True,
+                            "ESP32 health check passed",
+                            health_data if isinstance(health_data, dict) else None,
+                        )
+                    except Exception as exc:
+                        return (
+                            probe_alloc.name,
+                            probe_alloc.version,
+                            False,
+                            f"ESP32 unreachable ({exc}); fallback active",
+                            None,
+                        )
+                return probe_alloc.name, probe_alloc.version, True, "Registered", None
+            finally:
+                close_fn = getattr(probe_alloc, "close", None)
+                if callable(close_fn):
+                    close_fn()
+
+        name, version, health_ok, detail, health_data = await asyncio.to_thread(_probe)
+        reg_id = req.allocator_id.strip() or "esp32"
+
+        async with self._lock:
+            self._esp32_configs[reg_id] = hw_cfg
+            self._esp32_last_health[reg_id] = (health_ok, detail, health_data)
+            self._allocators[reg_id] = _RegisteredAllocator(
+                id=reg_id,
+                name=name,
+                version=version,
+                source="hardware",
+                factory=factory,
+            )
+            if req.select_immediately:
+                self.active_allocator_id = reg_id
+                self._reset_engine_unlocked(rebuild=True)
+                self._publish(self._build_frame_unlocked())
+            tel_fn = getattr(self.engine.allocator, "get_telemetry", None)
+            telemetry = (
+                tel_fn()
+                if self.active_allocator_id == reg_id and callable(tel_fn)
+                else None
+            )
+            return ESP32StatusResponse(
+                registered=True,
+                allocator_id=reg_id,
+                health_ok=health_ok,
+                detail=detail,
+                health=health_data,
+                telemetry=telemetry,
+            )
+
+    async def get_esp32_status(self, allocator_id: str = "esp32") -> ESP32StatusResponse:
+        async with self._lock:
+            entry = self._allocators.get(allocator_id)
+            if entry is None or entry.source != "hardware":
+                return ESP32StatusResponse(
+                    registered=False,
+                    allocator_id=None,
+                    health_ok=False,
+                    detail="No ESP32 hardware allocator registered.",
+                )
+            health_ok, detail, health_data = self._esp32_last_health.get(
+                allocator_id,
+                (False, "Status unknown", None),
+            )
+            tel_fn = getattr(self.engine.allocator, "get_telemetry", None)
+            telemetry = (
+                tel_fn()
+                if self.active_allocator_id == allocator_id and callable(tel_fn)
+                else None
+            )
+            return ESP32StatusResponse(
+                registered=True,
+                allocator_id=allocator_id,
+                health_ok=health_ok,
+                detail=detail,
+                health=health_data,
+                telemetry=telemetry,
+            )
+
     async def handle_kiosk_call(
         self,
         src: int,
@@ -489,8 +614,13 @@ class SimulationSession:
             raw_results: list[dict[str, Any]] = []
             for entry in entries:
                 alloc = entry.factory()
-                run_reqs = _clone_requests(req_clones)
-                res = SimulationEngine(cfg_snapshot, alloc, run_reqs).run_headless()
+                try:
+                    run_reqs = _clone_requests(req_clones)
+                    res = SimulationEngine(cfg_snapshot, alloc, run_reqs).run_headless()
+                finally:
+                    close_fn = getattr(alloc, "close", None)
+                    if callable(close_fn):
+                        close_fn()
                 row = asdict(res)
                 row["allocator_id"] = entry.id
                 raw_results.append(row)

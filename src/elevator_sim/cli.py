@@ -20,6 +20,7 @@ from elevator_sim.allocators import (
 )
 from elevator_sim.core import BenchmarkResult, CallRequest, SimulationConfig, SimulationEngine
 from elevator_sim.generator import RequestGenerator, load_requests
+from elevator_sim.hardware import ESP32HardwareConfig, create_esp32_allocator
 
 __all__ = [
     "build_arg_parser",
@@ -42,9 +43,12 @@ def resolve_allocator(
     *,
     timeout_ms: float | None = None,
     wrap_protected: bool = True,
+    esp32_config: ESP32HardwareConfig | None = None,
 ) -> Allocator:
-    """Resolve a built-in allocator slug or load an external ``.py`` plugin."""
+    """Resolve a built-in slug, ``esp32`` hardware node, or external ``.py`` plugin."""
     cleaned = spec.strip()
+    if cleaned.lower() == "esp32":
+        return create_esp32_allocator(esp32_config)
     if cleaned.lower() in BUILTIN_ALLOCATORS:
         return get_builtin_allocator(cleaned)
 
@@ -67,6 +71,7 @@ def run_benchmark_suite(
     out_log_dir: Path | None = None,
     wrap_protected: bool = True,
     timeout_ms: float | None = None,
+    esp32_config: ESP32HardwareConfig | None = None,
 ) -> list[tuple[BenchmarkResult, str]]:
     """Run all selected allocators on identical config/requests and capture logs."""
     effective_timeout = (
@@ -79,6 +84,7 @@ def run_benchmark_suite(
             spec,
             timeout_ms=effective_timeout if wrap_protected else None,
             wrap_protected=wrap_protected,
+            esp32_config=esp32_config,
         )
         for spec in allocator_specs
     ]
@@ -88,18 +94,24 @@ def run_benchmark_suite(
 
     outputs: list[tuple[BenchmarkResult, str]] = []
     used_slugs: set[str] = set()
-    for idx, allocator in enumerate(allocators, start=1):
-        engine = SimulationEngine(config, allocator, requests)
-        result = engine.run_headless()
-        item10_csv = engine.recorder.to_item10_csv_string()
-        outputs.append((result, item10_csv))
+    try:
+        for idx, allocator in enumerate(allocators, start=1):
+            engine = SimulationEngine(config, allocator, requests)
+            result = engine.run_headless()
+            item10_csv = engine.recorder.to_item10_csv_string()
+            outputs.append((result, item10_csv))
 
-        if out_log_dir is not None:
-            base_slug = _slugify(result.algorithm_name)
-            slug = base_slug if base_slug not in used_slugs else f"{base_slug}_{idx}"
-            used_slugs.add(slug)
-            log_path = out_log_dir / f"{slug}_item10.csv"
-            log_path.write_text(item10_csv, encoding="utf-8", newline="\n")
+            if out_log_dir is not None:
+                base_slug = _slugify(result.algorithm_name)
+                slug = base_slug if base_slug not in used_slugs else f"{base_slug}_{idx}"
+                used_slugs.add(slug)
+                log_path = out_log_dir / f"{slug}_item10.csv"
+                log_path.write_text(item10_csv, encoding="utf-8", newline="\n")
+    finally:
+        for allocator in allocators:
+            close_fn = getattr(allocator, "close", None)
+            if callable(close_fn):
+                close_fn()
 
     return outputs
 
@@ -190,9 +202,42 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         help=(
-            "Allocator slug (fcfs, nearest, scan, smart_dd), 'all', or .py plugin path. "
-            "Can be passed multiple times; defaults to 'smart_dd'."
+            "Allocator slug (fcfs, nearest, scan, smart_dd, esp32), 'all', or .py plugin path. "
+            "Comma-separated or repeatable; defaults to 'smart_dd'."
         ),
+    )
+    parser.add_argument(
+        "--esp32-transport",
+        choices=["wifi_http", "ble_uart"],
+        default="wifi_http",
+        help="ESP32 hardware transport when '--allocator esp32' is selected.",
+    )
+    parser.add_argument(
+        "--esp32-host",
+        default="192.168.4.1",
+        help="ESP32 WiFi IP/hostname (default: 192.168.4.1).",
+    )
+    parser.add_argument(
+        "--esp32-port",
+        type=int,
+        default=80,
+        help="ESP32 WiFi HTTP port (default: 80).",
+    )
+    parser.add_argument(
+        "--esp32-ble-name",
+        default="ElevatorESP32",
+        help="ESP32 BLE UART advertised device name (default: ElevatorESP32).",
+    )
+    parser.add_argument(
+        "--esp32-timeout-ms",
+        type=float,
+        default=250.0,
+        help="ESP32 per-call network timeout in ms (default: 250.0).",
+    )
+    parser.add_argument(
+        "--no-esp32-fallback",
+        action="store_true",
+        help="Raise instead of falling back to SmartDD when ESP32 fails.",
     )
     parser.add_argument(
         "--out-log",
@@ -218,12 +263,16 @@ def _expand_allocator_specs(raw_specs: Sequence[str] | None) -> list[str]:
     if not raw_specs:
         return ["smart_dd"]
     expanded: list[str] = []
-    for spec in raw_specs:
-        if spec.strip().lower() == "all":
-            expanded.extend(_DEFAULT_BUILTIN_ORDER)
-        else:
-            expanded.append(spec)
-    return expanded
+    for raw in raw_specs:
+        for part in raw.split(","):
+            spec = part.strip()
+            if not spec:
+                continue
+            if spec.lower() == "all":
+                expanded.extend(_DEFAULT_BUILTIN_ORDER)
+            else:
+                expanded.append(spec)
+    return expanded or ["smart_dd"]
 
 
 def _load_config(config_path: Path | None, seed_override: int | None) -> SimulationConfig:
@@ -260,12 +309,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             requests = RequestGenerator(config).generate(seed=config.simulation.random_seed)
 
         specs = _expand_allocator_specs(args.allocator)
+        esp32_config = (
+            ESP32HardwareConfig(
+                transport=args.esp32_transport,
+                host=args.esp32_host,
+                port=args.esp32_port,
+                ble_device_name=args.esp32_ble_name,
+                timeout_ms=args.esp32_timeout_ms,
+                fallback_on_error=not args.no_esp32_fallback,
+            )
+            if any(spec.lower() == "esp32" for spec in specs)
+            else None
+        )
         outputs = run_benchmark_suite(
             config,
             requests,
             specs,
             out_log_dir=args.out_log,
             wrap_protected=not args.no_timeout,
+            esp32_config=esp32_config,
         )
         results = [res for res, _ in outputs]
         if args.out_json is not None:
