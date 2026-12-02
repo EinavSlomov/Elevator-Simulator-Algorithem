@@ -30,7 +30,7 @@
       <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
     </main>
 
-    <!-- Floating Glassmorphic Top Toolbar -->
+    <!-- Minimal Floating Top Control Bar -->
     <header id="top-toolbar" class="glass-panel">
       <div class="toolbar-group toolbar-brand">
         <span id="ws-status-dot" class="status-dot disconnected" title="WebSocket Status"></span>
@@ -44,7 +44,6 @@
 
       <div class="toolbar-group toolbar-transport">
         <button id="btn-play-pause" class="btn btn-primary" type="button">Play</button>
-        <button id="btn-step" class="btn" type="button" title="Advance simulation by +1.0s">Step +1s</button>
         <label class="inline-label" for="select-speed">
           Speed
           <select id="select-speed" class="select-compact">
@@ -60,342 +59,462 @@
       </div>
 
       <div class="toolbar-group toolbar-camera">
-        <button id="btn-reset-camera" class="btn" type="button">Reset Camera</button>
-        <button id="btn-lobby-view" class="btn" type="button">Lobby View</button>
         <label class="inline-label" for="select-follow-elevator">
           Camera
           <select id="select-follow-elevator" class="select-compact">
             <option value="">Overview (Free)</option>
           </select>
         </label>
+        <button id="btn-reset-camera" class="btn" type="button">Reset Camera</button>
       </div>
 
       <div class="toolbar-group toolbar-status">
         <span id="badge-active-allocator" class="badge badge-accent" title="Active Allocator">
           smart_dd
         </span>
-        <button id="btn-toggle-left" class="btn btn-icon" type="button" title="Toggle Left Drawer">
-          Dispatch
+
+        <div class="popover-anchor">
+          <button
+            id="btn-more-menu"
+            class="btn"
+            type="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+          >
+            More &#9662;
+          </button>
+          <div id="more-popover" class="popover-menu hidden" role="menu">
+            <button id="btn-step" class="popover-item" type="button" role="menuitem">
+              Step +1s
+            </button>
+            <button id="btn-lobby-view" class="popover-item" type="button" role="menuitem">
+              Lobby View
+            </button>
+          </div>
+        </div>
+
+        <button id="btn-toggle-left" class="btn btn-icon" type="button" title="Toggle Controls Drawer">
+          Controls
         </button>
-        <button id="btn-toggle-right" class="btn btn-icon" type="button" title="Toggle Right Drawer">
-          Analytics
+        <button id="btn-toggle-right" class="btn btn-icon" type="button" title="Toggle Data &amp; Benchmarks Drawer">
+          Data &amp; Logs
         </button>
       </div>
     </header>
 
-    <!-- Collapsible Left Drawer: Destination Dispatch Kiosk + Config & Generator -->
+    <!-- Left Drawer: Control & Inputs (Open by default) -->
     <aside id="drawer-left" class="glass-panel drawer drawer-left">
       <div class="drawer-header">
-        <h2>Dispatch &amp; Scenario</h2>
+        <h2>Controls &amp; Inputs</h2>
         <button id="btn-collapse-left" class="btn btn-mini" type="button" aria-label="Collapse Left Drawer">
           &lsaquo;
         </button>
       </div>
 
+      <div class="tab-bar" role="tablist" aria-label="Controls Tabs">
+        <button
+          class="tab-btn active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-drawer="left"
+          data-tab="kiosk"
+        >
+          Live Kiosk
+        </button>
+        <button
+          class="tab-btn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-drawer="left"
+          data-tab="scenario"
+        >
+          Scenario Setup
+        </button>
+      </div>
+
       <div class="drawer-scroll">
-        <!-- Destination Dispatch Kiosk -->
-        <section class="panel-card">
-          <div class="panel-title-row">
-            <h3>Destination Dispatch Kiosk</h3>
-            <span class="hint-chip">Live Hall Call</span>
-          </div>
-
-          <div class="form-grid-2">
-            <label class="field">
-              <span>From Floor</span>
-              <select id="kiosk-src"></select>
-            </label>
-            <label class="field">
-              <span>To Floor</span>
-              <select id="kiosk-target"></select>
-            </label>
-          </div>
-
-          <div class="form-grid-2 align-end">
-            <label class="field">
-              <span>Passengers</span>
-              <select id="kiosk-pax">
-                <option value="1" selected>1 Passenger</option>
-                <option value="2">2 Passengers</option>
-                <option value="3">3 Passengers</option>
-                <option value="4">4 Passengers</option>
-              </select>
-            </label>
-            <button id="kiosk-swap-btn" class="btn" type="button" title="Swap From/To Floors">
-              Swap &harr;
-            </button>
-          </div>
-
-          <button id="kiosk-submit-btn" class="btn btn-accent btn-block" type="button">
-            Request Elevator
-          </button>
-
-          <div id="kiosk-assignment-banner" class="kiosk-banner hidden" role="status" aria-live="polite">
-            <div class="kiosk-banner-label">DESTINATION ASSIGNED</div>
-            <div id="kiosk-assignment-main" class="kiosk-banner-main">Go to Elevator #0</div>
-            <div id="kiosk-assignment-sub" class="kiosk-banner-sub"></div>
-          </div>
-          <div id="kiosk-error-msg" class="inline-error hidden"></div>
-        </section>
-
-        <!-- Config & Stress Generator -->
-        <section class="panel-card">
-          <div class="panel-title-row">
-            <h3>Building &amp; Stress Config</h3>
-            <span id="requests-count-badge" class="hint-chip">0 reqs</span>
-          </div>
-
-          <div class="preset-row">
-            <button class="btn btn-mini preset-btn" data-preset="default" type="button">
-              Default (4E)
-            </button>
-            <button class="btn btn-mini preset-btn" data-preset="small" type="button">
-              Small (2E)
-            </button>
-            <button class="btn btn-mini preset-btn" data-preset="heavy" type="button">
-              Heavy (6E)
-            </button>
-          </div>
-
-          <div class="form-grid-3">
-            <label class="field">
-              <span>Min Fl</span>
-              <input id="cfg-min-floor" type="number" step="1" min="-10" max="0" />
-            </label>
-            <label class="field">
-              <span>Max Fl</span>
-              <input id="cfg-max-floor" type="number" step="1" min="1" max="100" />
-            </label>
-            <label class="field">
-              <span>Elevators</span>
-              <input id="cfg-elev-count" type="number" step="1" min="1" max="16" />
-            </label>
-          </div>
-
-          <div class="form-grid-2">
-            <label class="field">
-              <span>Traffic Profile</span>
-              <select id="cfg-profile">
-                <option value="stress_wave">stress_wave</option>
-                <option value="morning_up_peak">morning_up_peak</option>
-                <option value="evening_down_peak">evening_down_peak</option>
-                <option value="lunch_two_way">lunch_two_way</option>
-                <option value="interfloor_random">interfloor_random</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Difficulty</span>
-              <select id="cfg-difficulty">
-                <option value="light">light</option>
-                <option value="normal">normal</option>
-                <option value="heavy">heavy</option>
-                <option value="extreme">extreme</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="form-grid-2">
-            <label class="field">
-              <span>Duration (s)</span>
-              <input id="cfg-duration" type="number" step="10" min="10" max="3600" />
-            </label>
-            <label class="field">
-              <span>Seed</span>
-              <input id="cfg-seed" type="number" step="1" />
-            </label>
-          </div>
-
-          <details class="json-details">
-            <summary>Advanced Config JSON</summary>
-            <textarea id="config-json-editor" class="json-editor" spellcheck="false"></textarea>
-          </details>
-
-          <div class="form-grid-2">
-            <button id="btn-apply-config" class="btn btn-primary" type="button">
-              Apply &amp; Generate
-            </button>
-            <button id="btn-regenerate-only" class="btn" type="button">
-              Regenerate
-            </button>
-          </div>
-
-          <div class="upload-box">
-            <label class="field-label-inline" for="requests-file-input">Upload Requests (.csv / .json)</label>
-            <div class="upload-row">
-              <input id="requests-file-input" type="file" accept=".csv,.json" />
-              <button id="btn-upload-requests" class="btn btn-mini" type="button">Load</button>
+        <!-- Tab 1: Live Kiosk -->
+        <div class="tab-pane active" data-drawer="left" data-tab-pane="kiosk">
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h3>Destination Dispatch Kiosk</h3>
+              <span class="hint-chip">Live Hall Call</span>
             </div>
-            <div id="requests-status" class="muted-note"></div>
-          </div>
-          <div id="config-error-box" class="inline-error hidden"></div>
-        </section>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>From Floor</span>
+                <select id="kiosk-src"></select>
+              </label>
+              <label class="field">
+                <span>To Floor</span>
+                <select id="kiosk-target"></select>
+              </label>
+            </div>
+
+            <div class="form-grid-2 align-end">
+              <label class="field">
+                <span>Passengers</span>
+                <select id="kiosk-pax">
+                  <option value="1" selected>1 Passenger</option>
+                  <option value="2">2 Passengers</option>
+                  <option value="3">3 Passengers</option>
+                  <option value="4">4 Passengers</option>
+                </select>
+              </label>
+              <button id="kiosk-swap-btn" class="btn" type="button" title="Swap From/To Floors">
+                Swap &harr;
+              </button>
+            </div>
+
+            <button id="kiosk-submit-btn" class="btn btn-accent btn-block" type="button">
+              Request Elevator
+            </button>
+
+            <div id="kiosk-assignment-banner" class="kiosk-banner hidden" role="status" aria-live="polite">
+              <div class="kiosk-banner-label">DESTINATION ASSIGNED</div>
+              <div id="kiosk-assignment-main" class="kiosk-banner-main">Go to Elevator #0</div>
+              <div id="kiosk-assignment-sub" class="kiosk-banner-sub"></div>
+            </div>
+            <div id="kiosk-error-msg" class="inline-error hidden"></div>
+          </section>
+        </div>
+
+        <!-- Tab 2: Scenario Setup -->
+        <div class="tab-pane" data-drawer="left" data-tab-pane="scenario">
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h3>Building &amp; Traffic</h3>
+              <span id="requests-count-badge" class="hint-chip">0 reqs</span>
+            </div>
+
+            <div class="preset-row">
+              <button class="btn btn-mini preset-btn" data-preset="small" type="button">
+                Small (2E)
+              </button>
+              <button class="btn btn-mini preset-btn" data-preset="default" type="button">
+                Default (4E)
+              </button>
+              <button class="btn btn-mini preset-btn" data-preset="heavy" type="button">
+                Heavy (6E)
+              </button>
+            </div>
+
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Min Fl</span>
+                <input id="cfg-min-floor" type="number" step="1" min="-10" max="0" />
+              </label>
+              <label class="field">
+                <span>Max Fl</span>
+                <input id="cfg-max-floor" type="number" step="1" min="1" max="100" />
+              </label>
+              <label class="field">
+                <span>Elevators</span>
+                <input id="cfg-elev-count" type="number" step="1" min="1" max="16" />
+              </label>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Traffic Profile</span>
+                <select id="cfg-profile">
+                  <option value="stress_wave">stress_wave</option>
+                  <option value="morning_up_peak">morning_up_peak</option>
+                  <option value="evening_down_peak">evening_down_peak</option>
+                  <option value="lunch_two_way">lunch_two_way</option>
+                  <option value="interfloor_random">interfloor_random</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Difficulty</span>
+                <select id="cfg-difficulty">
+                  <option value="light">light</option>
+                  <option value="normal">normal</option>
+                  <option value="heavy">heavy</option>
+                  <option value="extreme">extreme</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Duration (s)</span>
+                <input id="cfg-duration" type="number" step="10" min="10" max="3600" />
+              </label>
+              <label class="field">
+                <span>Seed</span>
+                <input id="cfg-seed" type="number" step="1" />
+              </label>
+            </div>
+
+            <div class="form-grid-2">
+              <button id="btn-apply-config" class="btn btn-primary" type="button">
+                Apply &amp; Generate
+              </button>
+              <button id="btn-regenerate-only" class="btn" type="button">
+                Regenerate
+              </button>
+            </div>
+
+            <!-- Collapsible Advanced Section -->
+            <details class="accordion">
+              <summary class="accordion-summary">Advanced (JSON &amp; File Upload)</summary>
+              <div class="accordion-body">
+                <label class="field">
+                  <span>Config JSON</span>
+                  <textarea id="config-json-editor" class="json-editor" spellcheck="false"></textarea>
+                </label>
+
+                <div class="upload-box">
+                  <span class="field-label-inline">Upload Requests (.csv / .json)</span>
+                  <input id="requests-file-input" class="sr-only-file" type="file" accept=".csv,.json" />
+                  <div class="file-picker-row">
+                    <label class="btn btn-mini file-trigger" for="requests-file-input">
+                      Choose File
+                    </label>
+                    <span id="requests-file-name" class="file-name-label">No file selected</span>
+                    <button id="btn-upload-requests" class="btn btn-mini btn-primary" type="button">
+                      Load
+                    </button>
+                  </div>
+                  <div id="requests-status" class="muted-note"></div>
+                </div>
+              </div>
+            </details>
+
+            <div id="config-error-box" class="inline-error hidden"></div>
+          </section>
+        </div>
       </div>
     </aside>
 
-    <!-- Collapsible Right Drawer: Metrics HUD, Allocators & Benchmark Scoreboard -->
-    <aside id="drawer-right" class="glass-panel drawer drawer-right">
+    <!-- Right Drawer: Data, Benchmarks & Logs (Collapsed by default) -->
+    <aside id="drawer-right" class="glass-panel drawer drawer-right collapsed">
       <div class="drawer-header">
         <button id="btn-collapse-right" class="btn btn-mini" type="button" aria-label="Collapse Right Drawer">
           &rsaquo;
         </button>
-        <h2>Metrics &amp; Benchmark</h2>
+        <h2>Data &amp; Benchmarks</h2>
+      </div>
+
+      <div class="tab-bar" role="tablist" aria-label="Data Tabs">
+        <button
+          class="tab-btn active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-drawer="right"
+          data-tab="metrics"
+        >
+          Live Metrics
+        </button>
+        <button
+          class="tab-btn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-drawer="right"
+          data-tab="algorithms"
+        >
+          Algorithms
+        </button>
+        <button
+          class="tab-btn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-drawer="right"
+          data-tab="logs"
+        >
+          Logs &amp; Exports
+        </button>
       </div>
 
       <div class="drawer-scroll">
-        <!-- Live Metrics HUD -->
-        <section class="panel-card">
-          <div class="panel-title-row">
-            <h3>Live Performance HUD</h3>
-            <span id="hud-progress-pct" class="hint-chip">0%</span>
-          </div>
-
-          <div class="metrics-grid">
-            <div class="metric-tile">
-              <div class="metric-label">Completed</div>
-              <div id="metric-served" class="metric-value">0 / 0</div>
-            </div>
-            <div class="metric-tile">
-              <div class="metric-label">Waiting Hall</div>
-              <div id="metric-waiting" class="metric-value">0</div>
-            </div>
-            <div class="metric-tile">
-              <div class="metric-label">Mean Total (T)</div>
-              <div id="metric-avg-total" class="metric-value">0.0s</div>
-            </div>
-            <div class="metric-tile">
-              <div class="metric-label">Mean / Max Wait</div>
-              <div id="metric-wait" class="metric-value">0.0 / 0.0s</div>
-            </div>
-            <div class="metric-tile">
-              <div class="metric-label">Door Reopens</div>
-              <div id="metric-reopens" class="metric-value">0</div>
-            </div>
-            <div class="metric-tile">
-              <div class="metric-label">Cap Overflows</div>
-              <div id="metric-overflows" class="metric-value">0</div>
-            </div>
-          </div>
-
-          <div id="fleet-status-list" class="fleet-list"></div>
-        </section>
-
-        <!-- Algorithm Selector, Plugin Upload & Benchmark -->
-        <section class="panel-card">
-          <div class="panel-title-row">
-            <h3>Algorithm &amp; Scoreboard</h3>
-            <span class="hint-chip">Ex3 Objective: T</span>
-          </div>
-
-          <label class="field">
-            <span>Active Live Allocator</span>
-            <select id="select-allocator"></select>
-          </label>
-
-          <div class="upload-box">
-            <label class="field-label-inline" for="plugin-file-input">
-              Upload External Algorithm (.py)
-            </label>
-            <div class="upload-row">
-              <input id="plugin-file-input" type="file" accept=".py" />
-              <button id="btn-upload-plugin" class="btn btn-mini btn-accent" type="button">
-                Upload
-              </button>
-            </div>
-            <div class="muted-note">
-              Runs locally in Python process with timeout protection (Allocator subclass or allocate fn).
-            </div>
-            <div id="plugin-error-box" class="inline-error hidden"></div>
-          </div>
-
-          <div id="esp32-panel" class="esp32-box">
+        <!-- Tab 1: Live Metrics -->
+        <div class="tab-pane active" data-drawer="right" data-tab-pane="metrics">
+          <section class="panel-card">
             <div class="panel-title-row">
-              <span class="field-label-inline">ESP32 Hardware Node (WiFi / BLE)</span>
-              <span id="esp32-status-pill" class="esp32-pill">Disconnected</span>
+              <h3>Live Performance KPIs</h3>
+              <span id="hud-progress-pct" class="hint-chip">0%</span>
             </div>
-            <div class="form-grid-2">
-              <label class="field">
-                <span>Transport</span>
-                <select id="esp32-transport">
-                  <option value="wifi_http" selected>WiFi HTTP</option>
-                  <option value="ble_uart">BLE UART</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Timeout (ms)</span>
-                <input id="esp32-timeout-ms" type="number" min="20" max="10000" step="10" value="250" />
-              </label>
+
+            <div class="metrics-grid">
+              <div class="metric-tile">
+                <div class="metric-label">Completed</div>
+                <div id="metric-served" class="metric-value">0 / 0</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">Mean Wait</div>
+                <div id="metric-wait" class="metric-value">0.0s</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">P95 Wait</div>
+                <div id="metric-p95-wait" class="metric-value">0.0s</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">Mean Total (T)</div>
+                <div id="metric-avg-total" class="metric-value">0.0s</div>
+              </div>
             </div>
-            <div id="esp32-wifi-fields" class="form-grid-2">
-              <label class="field">
-                <span>ESP32 Host / IP</span>
-                <input id="esp32-host" type="text" value="192.168.4.1" />
-              </label>
-              <label class="field">
-                <span>Port</span>
-                <input id="esp32-port" type="number" min="1" max="65535" value="80" />
-              </label>
+
+            <details class="accordion">
+              <summary class="accordion-summary">Technical Counters &amp; Fleet Status</summary>
+              <div class="accordion-body">
+                <div class="metrics-grid metrics-grid-compact">
+                  <div class="metric-tile">
+                    <div class="metric-label">Waiting Hall</div>
+                    <div id="metric-waiting" class="metric-value">0</div>
+                  </div>
+                  <div class="metric-tile">
+                    <div class="metric-label">Empty Distance</div>
+                    <div id="metric-empty-dist" class="metric-value">0.0m</div>
+                  </div>
+                  <div class="metric-tile">
+                    <div class="metric-label">Door Reopens</div>
+                    <div id="metric-reopens" class="metric-value">0</div>
+                  </div>
+                  <div class="metric-tile">
+                    <div class="metric-label">Cap Overflows</div>
+                    <div id="metric-overflows" class="metric-value">0</div>
+                  </div>
+                </div>
+
+                <div id="fleet-status-list" class="fleet-list"></div>
+              </div>
+            </details>
+          </section>
+        </div>
+
+        <!-- Tab 2: Algorithms & Hardware -->
+        <div class="tab-pane" data-drawer="right" data-tab-pane="algorithms">
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h3>Allocator &amp; Benchmark</h3>
+              <span class="hint-chip">Objective: Min T</span>
             </div>
-            <div id="esp32-ble-fields" class="hidden">
-              <label class="field">
-                <span>BLE Device Name</span>
-                <input id="esp32-ble-name" type="text" value="ElevatorESP32" />
-              </label>
+
+            <label class="field">
+              <span>Active Live Allocator</span>
+              <select id="select-allocator"></select>
+            </label>
+
+            <div class="upload-box">
+              <span class="field-label-inline">Upload External Algorithm (.py)</span>
+              <input id="plugin-file-input" class="sr-only-file" type="file" accept=".py" />
+              <div class="file-picker-row">
+                <label class="btn btn-mini file-trigger" for="plugin-file-input">
+                  Choose .py File
+                </label>
+                <span id="plugin-file-name" class="file-name-label">No file selected</span>
+                <button id="btn-upload-plugin" class="btn btn-mini btn-accent" type="button">
+                  Upload
+                </button>
+              </div>
+              <div class="muted-note">
+                Runs locally with timeout protection (Allocator subclass or allocate fn).
+              </div>
+              <div id="plugin-error-box" class="inline-error hidden"></div>
             </div>
-            <button id="btn-connect-esp32" class="btn btn-accent btn-block" type="button">
-              Connect &amp; Register ESP32
-            </button>
-            <div id="esp32-telemetry-line" class="esp32-telemetry">
-              RTT: -- ms | Hits: 0 | Fallbacks: 0
+
+            <div class="benchmark-actions">
+              <button id="btn-run-benchmark" class="btn btn-primary btn-block" type="button">
+                Run Instant Benchmark (All Algorithms)
+              </button>
+              <div id="benchmark-status" class="muted-note"></div>
             </div>
-          </div>
 
-          <div class="benchmark-actions">
-            <button id="btn-run-benchmark" class="btn btn-primary btn-block" type="button">
-              Run Instant Benchmark (All Algorithms)
-            </button>
-            <div id="benchmark-status" class="muted-note"></div>
-          </div>
+            <div class="table-wrap">
+              <table id="benchmark-table" class="bench-table">
+                <thead>
+                  <tr>
+                    <th>Algorithm</th>
+                    <th title="Mean Total Service Time (Wait + Ride)">Mean T</th>
+                    <th title="Mean Wait Time">Wait</th>
+                    <th title="95th Percentile Wait Time">P95 W</th>
+                    <th title="Door Reopens / Capacity Overflows">R/O</th>
+                  </tr>
+                </thead>
+                <tbody id="benchmark-tbody">
+                  <tr>
+                    <td colspan="5" class="bench-empty">Click Run Instant Benchmark to compare.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-          <div class="table-wrap">
-            <table id="benchmark-table" class="bench-table">
-              <thead>
-                <tr>
-                  <th>Algorithm</th>
-                  <th title="Mean Total Service Time (Wait + Ride)">Mean T</th>
-                  <th title="Mean Wait Time">Wait</th>
-                  <th title="95th Percentile Wait Time">P95 W</th>
-                  <th title="Door Reopens / Capacity Overflows">R/O</th>
-                </tr>
-              </thead>
-              <tbody id="benchmark-tbody">
-                <tr>
-                  <td colspan="5" class="bench-empty">Click Run Instant Benchmark to compare.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+            <!-- Collapsible ESP32 Hardware Node Accordion (Collapsed by default) -->
+            <details id="esp32-panel" class="accordion">
+              <summary class="accordion-summary accordion-summary-split">
+                <span>ESP32 Hardware Node (WiFi / BLE)</span>
+                <span id="esp32-status-pill" class="esp32-pill">Disconnected</span>
+              </summary>
+              <div class="accordion-body">
+                <div class="form-grid-2">
+                  <label class="field">
+                    <span>Transport</span>
+                    <select id="esp32-transport">
+                      <option value="wifi_http" selected>WiFi HTTP</option>
+                      <option value="ble_uart">BLE UART</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Timeout (ms)</span>
+                    <input id="esp32-timeout-ms" type="number" min="20" max="10000" step="10" value="250" />
+                  </label>
+                </div>
+                <div id="esp32-wifi-fields" class="form-grid-2">
+                  <label class="field">
+                    <span>ESP32 Host / IP</span>
+                    <input id="esp32-host" type="text" value="192.168.4.1" />
+                  </label>
+                  <label class="field">
+                    <span>Port</span>
+                    <input id="esp32-port" type="number" min="1" max="65535" value="80" />
+                  </label>
+                </div>
+                <div id="esp32-ble-fields" class="hidden">
+                  <label class="field">
+                    <span>BLE Device Name</span>
+                    <input id="esp32-ble-name" type="text" value="ElevatorESP32" />
+                  </label>
+                </div>
+                <button id="btn-connect-esp32" class="btn btn-accent btn-block" type="button">
+                  Connect &amp; Register ESP32
+                </button>
+                <div id="esp32-telemetry-line" class="esp32-telemetry">
+                  RTT: -- ms | Hits: 0 | Fallbacks: 0
+                </div>
+              </div>
+            </details>
+          </section>
+        </div>
 
-        <!-- Event Ticker & Exports -->
-        <section class="panel-card">
-          <div class="panel-title-row">
-            <h3>Recent Events &amp; Exports</h3>
-          </div>
+        <!-- Tab 3: Logs & Exports -->
+        <div class="tab-pane" data-drawer="right" data-tab-pane="logs">
+          <section class="panel-card">
+            <div class="panel-title-row">
+              <h3>Recent Events &amp; Exports</h3>
+            </div>
 
-          <ul id="event-ticker" class="event-ticker"></ul>
+            <ul id="event-ticker" class="event-ticker"></ul>
 
-          <div class="export-row">
-            <a id="btn-export-log" class="btn btn-mini" href="/api/export/log" download="elevator_item10_log.csv">
-              Item 10 CSV
-            </a>
-            <a id="btn-export-requests" class="btn btn-mini" href="/api/export/requests" download="requests.json">
-              Requests JSON
-            </a>
-            <a id="btn-export-config" class="btn btn-mini" href="/api/export/config" download="simulation_config.json">
-              Config JSON
-            </a>
-          </div>
-        </section>
+            <div class="export-row">
+              <a id="btn-export-config" class="btn btn-mini" href="/api/export/config" download="simulation_config.json">
+                Config JSON
+              </a>
+              <a id="btn-export-requests" class="btn btn-mini" href="/api/export/requests" download="requests.json">
+                Requests JSON
+              </a>
+              <a id="btn-export-log" class="btn btn-mini" href="/api/export/log" download="elevator_item10_log.csv">
+                Item 10 CSV
+              </a>
+            </div>
+          </section>
+        </div>
       </div>
     </aside>
   </div>

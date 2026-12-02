@@ -117,11 +117,16 @@ function initApp() {
   const metricWaiting = document.getElementById("metric-waiting");
   const metricAvgTotal = document.getElementById("metric-avg-total");
   const metricWait = document.getElementById("metric-wait");
+  const metricP95Wait = document.getElementById("metric-p95-wait");
+  const metricEmptyDist = document.getElementById("metric-empty-dist");
   const metricReopens = document.getElementById("metric-reopens");
   const metricOverflows = document.getElementById("metric-overflows");
   const hudProgressPct = document.getElementById("hud-progress-pct");
   const fleetStatusList = document.getElementById("fleet-status-list");
   const eventTicker = document.getElementById("event-ticker");
+  const requestsFileName = document.getElementById("requests-file-name");
+  const moreMenuBtn = document.getElementById("btn-more-menu");
+  const morePopover = document.getElementById("more-popover");
 
   let ws = null;
   let reconnectDelayMs = 500;
@@ -343,7 +348,13 @@ function initApp() {
     metricServed.textContent = `${completed} / ${total}`;
     metricWaiting.textContent = String(waiting);
     metricAvgTotal.textContent = `${Number(m.avg_total_s || 0).toFixed(2)}s`;
-    metricWait.textContent = `${Number(m.avg_wait_s || 0).toFixed(1)} / ${Number(m.max_wait_s || 0).toFixed(1)}s`;
+    metricWait.textContent = `${Number(m.avg_wait_s || 0).toFixed(2)}s`;
+    if (metricP95Wait) {
+      metricP95Wait.textContent = `${Number(m.p95_wait_s || 0).toFixed(2)}s`;
+    }
+    if (metricEmptyDist) {
+      metricEmptyDist.textContent = `${Number(m.empty_distance_m || 0).toFixed(1)}m`;
+    }
     metricReopens.textContent = String(Number(m.door_reopens || 0));
     metricOverflows.textContent = String(Number(m.overflows || 0));
 
@@ -449,6 +460,52 @@ function initApp() {
   toggleLeftBtn.addEventListener("click", () => drawerLeft.classList.toggle("collapsed"));
   toggleRightBtn.addEventListener("click", () => drawerRight.classList.toggle("collapsed"));
 
+  // Tab switching inside drawers
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const drawer = btn.dataset.drawer;
+      const tab = btn.dataset.tab;
+      if (!drawer || !tab) {
+        return;
+      }
+      document.querySelectorAll(`.tab-btn[data-drawer="${drawer}"]`).forEach((b) => {
+        const active = b.dataset.tab === tab;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      document.querySelectorAll(`.tab-pane[data-drawer="${drawer}"]`).forEach((pane) => {
+        pane.classList.toggle("active", pane.dataset.tabPane === tab);
+      });
+    });
+  });
+
+  // Top bar "More" popover menu
+  if (moreMenuBtn && morePopover) {
+    moreMenuBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const isHidden = morePopover.classList.toggle("hidden");
+      moreMenuBtn.setAttribute("aria-expanded", isHidden ? "false" : "true");
+    });
+    morePopover.addEventListener("click", () => {
+      morePopover.classList.add("hidden");
+      moreMenuBtn.setAttribute("aria-expanded", "false");
+    });
+    document.addEventListener("click", (ev) => {
+      if (!morePopover.contains(ev.target) && ev.target !== moreMenuBtn) {
+        morePopover.classList.add("hidden");
+        moreMenuBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  // Custom file picker label sync
+  if (requestsFileInput && requestsFileName) {
+    requestsFileInput.addEventListener("change", () => {
+      const f = requestsFileInput.files && requestsFileInput.files[0];
+      requestsFileName.textContent = f ? f.name : "No file selected";
+    });
+  }
+
   // Config & traffic actions
   async function applyConfigPayload(payload) {
     setConfigError("");
@@ -534,6 +591,9 @@ function initApp() {
       const gen = await resp.json();
       requestsStatus.textContent = `Loaded ${gen.request_count} uploaded requests from ${file.name}.`;
       requestsFileInput.value = "";
+      if (requestsFileName) {
+        requestsFileName.textContent = "No file selected";
+      }
     } catch (err) {
       setConfigError(String(err.message || err));
     } finally {

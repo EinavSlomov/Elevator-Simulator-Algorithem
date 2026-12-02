@@ -13,6 +13,7 @@ async function readErrorDetail(resp) {
 export function createScoreboardController({ onAllocatorChanged, onNotifyError }) {
   const allocatorSelect = document.getElementById("select-allocator");
   const pluginFileInput = document.getElementById("plugin-file-input");
+  const pluginFileName = document.getElementById("plugin-file-name");
   const uploadPluginBtn = document.getElementById("btn-upload-plugin");
   const pluginErrorBox = document.getElementById("plugin-error-box");
   const esp32Transport = document.getElementById("esp32-transport");
@@ -153,6 +154,13 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
     }
   });
 
+  if (pluginFileInput && pluginFileName) {
+    pluginFileInput.addEventListener("change", () => {
+      const f = pluginFileInput.files && pluginFileInput.files[0];
+      pluginFileName.textContent = f ? f.name : "No file selected";
+    });
+  }
+
   uploadPluginBtn.addEventListener("click", async () => {
     const file = pluginFileInput.files && pluginFileInput.files[0];
     if (!file) {
@@ -185,6 +193,9 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
         }
       }
       pluginFileInput.value = "";
+      if (pluginFileName) {
+        pluginFileName.textContent = "No file selected";
+      }
     } catch (err) {
       setPluginError(String(err.message || err));
     } finally {

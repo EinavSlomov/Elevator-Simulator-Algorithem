@@ -19,7 +19,7 @@ from elevator_sim.allocators import (
     AllocatorError,
     get_builtin_allocator,
 )
-from elevator_sim.core import CallRequest, SimulationConfig, SimulationEngine
+from elevator_sim.core import CallRequest, CallState, SimulationConfig, SimulationEngine
 from elevator_sim.generator import RequestGenerator, load_requests, requests_to_json_dict
 from elevator_sim.hardware import ESP32HardwareConfig, create_esp32_allocator
 from elevator_sim.web.schemas import (
@@ -156,6 +156,25 @@ class SimulationSession:
 
     def _build_frame_unlocked(self) -> dict[str, Any]:
         frame = self.engine.get_ui_frame(is_playing=self.is_playing, speed=self.speed)
+        completed_waits = sorted(
+            req.wait_time
+            for req in self.engine.all_requests
+            if req.state is CallState.COMPLETED and req.wait_time is not None
+        )
+        p95_wait_s = 0.0
+        if completed_waits:
+            pos = 0.95 * (len(completed_waits) - 1)
+            lo = int(pos)
+            hi = min(len(completed_waits) - 1, lo + 1)
+            p95_wait_s = completed_waits[lo] + (pos - lo) * (
+                completed_waits[hi] - completed_waits[lo]
+            )
+        metrics = frame.get("metrics")
+        if isinstance(metrics, dict):
+            metrics["p95_wait_s"] = p95_wait_s
+            metrics["empty_distance_m"] = sum(
+                elev.empty_distance_m for elev in self.engine.building.elevators
+            )
         stops = self.engine.recorder.stop_events
         new_stops = stops[self._last_stop_event_idx :]
         self._last_stop_event_idx = len(stops)

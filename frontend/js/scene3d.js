@@ -120,8 +120,8 @@ export function createElevatorScene3D(canvas) {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x090d16);
-  scene.fog = new THREE.FogExp2(0x090d16, 0.0055);
+  scene.background = new THREE.Color(0xeef2f7);
+  scene.fog = new THREE.FogExp2(0xeef2f7, 0.0042);
 
   const camera = new THREE.PerspectiveCamera(
     45,
@@ -138,12 +138,12 @@ export function createElevatorScene3D(canvas) {
   controls.maxDistance = 240;
   controls.target.set(0, 20, 0);
 
-  // Lighting
-  const ambientLight = new THREE.AmbientLight(0xcbd5e1, 0.8);
-  const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.85);
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+  // Clean architectural studio lighting
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.9);
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
   keyLight.position.set(24, 52, 34);
-  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+  const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.4);
   rimLight.position.set(-28, 18, -22);
   scene.add(ambientLight, hemiLight, keyLight, rimLight);
 
@@ -172,8 +172,8 @@ export function createElevatorScene3D(canvas) {
   });
 
   const headMaterial = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    roughness: 0.5,
+    color: 0x334155,
+    roughness: 0.45,
   });
   headMaterial.userData.sharedMaterial = true;
 
