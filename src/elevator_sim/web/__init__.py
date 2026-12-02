@@ -1,0 +1,27 @@
+"""FastAPI REST/WebSocket web bridge for interactive 3D elevator visualization."""
+
+from __future__ import annotations
+
+from elevator_sim.web.schemas import (
+    AllocatorInfo,
+    AllocatorListResponse,
+    BenchmarkRunRequest,
+    BenchmarkRunResponse,
+    GenerateRequestsResponse,
+    KioskAssignmentPayload,
+    KioskCallRequest,
+    SelectAllocatorRequest,
+    WsCommandMessage,
+)
+
+__all__ = [
+    "AllocatorInfo",
+    "AllocatorListResponse",
+    "BenchmarkRunRequest",
+    "BenchmarkRunResponse",
+    "GenerateRequestsResponse",
+    "KioskAssignmentPayload",
+    "KioskCallRequest",
+    "SelectAllocatorRequest",
+    "WsCommandMessage",
+]
