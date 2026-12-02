@@ -19,6 +19,27 @@ from elevator_sim.allocators.baselines import (
     NearestElevatorAllocator,
     SCANLookAllocator,
 )
+from elevator_sim.allocators.smart_dd import SmartDestinationDispatchAllocator
+
+BUILTIN_ALLOCATORS: dict[str, type[Allocator]] = {
+    "fcfs": FCFSAllocator,
+    "nearest": NearestElevatorAllocator,
+    "scan": SCANLookAllocator,
+    "smart_dd": SmartDestinationDispatchAllocator,
+}
+
+
+def get_builtin_allocator(name: str) -> Allocator:
+    """Instantiate a built-in allocator by slug (case-insensitive)."""
+    key = name.strip().lower()
+    cls = BUILTIN_ALLOCATORS.get(key)
+    if cls is None:
+        valid = ", ".join(sorted(BUILTIN_ALLOCATORS))
+        raise AlgorithmLoadError(
+            f"Unknown built-in allocator {name!r}; expected one of: {valid}"
+        )
+    return cls()
+
 
 __all__ = [
     "AlgorithmExecutionError",
@@ -28,10 +49,13 @@ __all__ = [
     "Allocator",
     "AllocatorError",
     "AllocatorProtocol",
+    "BUILTIN_ALLOCATORS",
     "FCFSAllocator",
     "InvalidStopQueueOverrideWarning",
     "NearestElevatorAllocator",
     "SCANLookAllocator",
+    "SmartDestinationDispatchAllocator",
+    "get_builtin_allocator",
     "normalize_allocation_decision",
     "validate_stop_queue_override",
 ]
