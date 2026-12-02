@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from elevator_sim.generator.request_generator import RequestGenerator
 from elevator_sim.generator.scaling import (
     DIFFICULTY_PARAMS,
     DifficultyParams,
@@ -18,6 +19,7 @@ __all__ = [
     "DIFFICULTY_PARAMS",
     "DifficultyParams",
     "FleetScalingMetrics",
+    "RequestGenerator",
     "composite_wave_phase",
     "compute_fleet_scaling",
     "estimate_round_trip_time_s",
