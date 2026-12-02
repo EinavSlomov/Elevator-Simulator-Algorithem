@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from elevator_sim.web.app import create_app
 from elevator_sim.web.schemas import (
     AllocatorInfo,
     AllocatorListResponse,
@@ -26,4 +27,5 @@ __all__ = [
     "SelectAllocatorRequest",
     "SimulationSession",
     "WsCommandMessage",
+    "create_app",
 ]
