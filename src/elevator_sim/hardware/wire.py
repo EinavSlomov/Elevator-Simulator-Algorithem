@@ -10,8 +10,8 @@ from elevator_sim.core import AllocationDecision, BuildingSnapshot, CallRequestS
 from elevator_sim.hardware.errors import HardwareProtocolError
 
 WIRE_SCHEMA_VERSION = "1.0"
-MAX_WIRE_PAYLOAD_BYTES = 2048
-_MAX_ELEVATOR_STOPS_ON_WIRE = 16
+MAX_WIRE_PAYLOAD_BYTES = 4096
+_MAX_ELEVATOR_STOPS_ON_WIRE = 8
 
 __all__ = [
     "MAX_WIRE_PAYLOAD_BYTES",

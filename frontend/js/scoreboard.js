@@ -222,6 +222,9 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
       return;
     }
     if (!tel) {
+      esp32StatusPill.classList.remove("ok", "warn");
+      esp32StatusPill.textContent = "Disconnected";
+      esp32TelemetryLine.textContent = "RTT: -- ms | Hits: 0 | Fallbacks: 0";
       return;
     }
     const rttText =
@@ -230,10 +233,10 @@ export function createScoreboardController({ onAllocatorChanged, onNotifyError }
     const fallbacks = Number(tel.fallback_count || 0);
     esp32TelemetryLine.textContent = `RTT: ${rttText} | Hits: ${hits} | Fallbacks: ${fallbacks}`;
     esp32StatusPill.classList.remove("ok", "warn");
-    if (tel.circuit_open || fallbacks > hits) {
+    if (tel.circuit_open || fallbacks > hits || !tel.connected) {
       esp32StatusPill.textContent = "Fallback Mode";
       esp32StatusPill.classList.add("warn");
-    } else if (tel.connected) {
+    } else {
       esp32StatusPill.textContent = "Connected";
       esp32StatusPill.classList.add("ok");
     }

@@ -444,3 +444,42 @@ def test_esp32_allocator_circuit_breaker_opens_and_recovers_after_cooldown() -> 
     assert tel["circuit_open"] is False
     assert tel["hardware_hits"] == 1
 
+
+def test_wifi_transport_connect_does_not_mark_telemetry_connected_without_hit() -> None:
+    cfg = ESP32HardwareConfig(transport="wifi_http", host="127.0.0.1", port=65432)
+    alloc = create_esp32_allocator(cfg)
+    try:
+        alloc.on_simulation_start(SimulationConfig())
+        assert alloc.get_telemetry()["connected"] is False
+    finally:
+        alloc.close()
+
+
+def test_ble_uart_shared_deadline_across_write_and_notify() -> None:
+    class _SlowWriteAndReplyClient(_MockBleClient):
+        async def write_gatt_char(
+            self,
+            char_uuid: str,
+            data: bytes | bytearray,
+            response: bool = False,
+        ) -> None:
+            self.writes.append(bytes(data))
+            await asyncio.sleep(0.06)
+            # Total 0.06 + 0.06 = 0.12s > 0.09s shared timeout
+            if self.notify_cb is not None and b"\n" in data:
+                async def _delayed() -> None:
+                    await asyncio.sleep(0.06)
+                    assert self.notify_cb is not None
+                    self.notify_cb(char_uuid, bytearray(b'{"req_id":1,"elevator_id":0}\n'))
+
+                asyncio.create_task(_delayed())
+
+    cfg = ESP32HardwareConfig(transport="ble_uart", ble_chunk_bytes=256, timeout_ms=90.0)
+    transport = BleUartTransport(cfg, client_factory=lambda _a, _n: _SlowWriteAndReplyClient())
+    transport.connect()
+    try:
+        with pytest.raises(HardwareTimeoutError):
+            transport.request_allocation(b'{"req":{"id":1}}', timeout_s=0.09)
+    finally:
+        transport.close()
+

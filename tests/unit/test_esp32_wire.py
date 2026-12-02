@@ -66,7 +66,7 @@ def test_esp32_hardware_config_defaults_and_strict_validation() -> None:
         ESP32HardwareConfig(host="")
 
 
-def _sample_building(elevator_count: int) -> BuildingSnapshot:
+def _sample_building(elevator_count: int, *, stops_per_elev: int | None = None) -> BuildingSnapshot:
     elevators = tuple(
         ElevatorSnapshot(
             id=idx,
@@ -77,7 +77,12 @@ def _sample_building(elevator_count: int) -> BuildingSnapshot:
             state=ElevatorState.CRUISING if idx % 2 == 0 else ElevatorState.IDLE,
             door_open_ratio=0.0,
             door_timer_s=0.0,
-            stop_queue=tuple(range(1, min(6, 1 + (idx % 5)))),
+            stop_queue=tuple(
+                range(
+                    1,
+                    1 + (stops_per_elev if stops_per_elev is not None else min(5, idx % 5)),
+                )
+            ),
             onboard_requests=(),
             assigned_waiting_requests=(),
             passenger_count=idx % 8,
@@ -134,7 +139,7 @@ def test_encode_compact_payload_fits_under_2kb_for_8_and_16_elevators() -> None:
     first_elev = parsed["bldg"]["elevs"][0]
     assert set(first_elev) == {"id", "fl", "dir", "st", "pax", "cap", "wt", "cap_w", "stops"}
 
-    bldg_16 = _sample_building(16)
+    bldg_16 = _sample_building(16, stops_per_elev=16)
     raw_16 = encode_allocation_bytes(req, bldg_16)
     assert len(raw_16) < MAX_WIRE_PAYLOAD_BYTES
     assert encode_allocation_dict(req, bldg_16)["bldg"]["t"] == 42.25

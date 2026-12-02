@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
+#include <atomic>
 #include <cstring>
 
 #include "allocator_logic.h"
@@ -43,18 +44,28 @@ using elevator_hil::select_best_elevator;
 namespace {
 
 constexpr int kStatusLedPin = 2;
-constexpr size_t kMaxBleRxBytes = 2048;
+constexpr unsigned long kLedPulseMs = 20;
+constexpr size_t kMaxBleRxBytes = 4096;
 constexpr size_t kBleTxChunkBytes = 180;
 constexpr const char* kNusServiceUuid = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 constexpr const char* kNusRxCharUuid = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 constexpr const char* kNusTxCharUuid = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 
 uint32_t g_alloc_count = 0;
+unsigned long g_led_off_at_ms = 0;
+bool g_led_active = false;
 
-void pulse_led() {
+void trigger_led_pulse() {
   digitalWrite(kStatusLedPin, HIGH);
-  delayMicroseconds(150);
-  digitalWrite(kStatusLedPin, LOW);
+  g_led_off_at_ms = millis() + kLedPulseMs;
+  g_led_active = true;
+}
+
+void update_led_pulse() {
+  if (g_led_active && static_cast<long>(millis() - g_led_off_at_ms) >= 0) {
+    digitalWrite(kStatusLedPin, LOW);
+    g_led_active = false;
+  }
 }
 
 String process_json_command(const char* raw_json, size_t len) {
@@ -65,7 +76,7 @@ String process_json_command(const char* raw_json, size_t len) {
   }
 
   const char* cmd = doc["cmd"] | "";
-  if (strcmp(cmd, "ping") == 0) {
+  if (std::strcmp(cmd, "ping") == 0) {
     JsonDocument health_doc;
     health_doc["status"] = "ok";
     health_doc["algo"] = "esp32_smart_dd";
@@ -126,7 +137,7 @@ String process_json_command(const char* raw_json, size_t len) {
   const int32_t chosen_id = select_best_elevator(req, bldg);
   const unsigned long elapsed_us = micros() - t_start_us;
   ++g_alloc_count;
-  pulse_led();
+  trigger_led_pulse();
 
   JsonDocument resp_doc;
   resp_doc["req_id"] = req.id;
@@ -146,7 +157,7 @@ String process_json_command(const char* raw_json, size_t len) {
 WebServer g_http_server(80);
 
 void setup_wifi_http() {
-  if (strlen(WIFI_STA_SSID) > 0) {
+  if (std::strlen(WIFI_STA_SSID) > 0) {
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_STA_SSID, WIFI_STA_PASS);
     const unsigned long deadline = millis() + 8000;
@@ -182,12 +193,13 @@ void setup_wifi_http() {
 
 #if TRANSPORT_BLE_UART
 BLECharacteristic* g_tx_char = nullptr;
-bool g_ble_client_connected = false;
-String g_ble_rx_buffer;
+std::atomic<bool> g_ble_client_connected{false};
+char g_ble_rx_buf[kMaxBleRxBytes] = {};
+size_t g_ble_rx_len = 0;
 portMUX_TYPE g_ble_mux = portMUX_INITIALIZER_UNLOCKED;
 
 void send_ble_ndjson(const String& json_line) {
-  if (!g_ble_client_connected || g_tx_char == nullptr) {
+  if (!g_ble_client_connected.load() || g_tx_char == nullptr) {
     return;
   }
   String framed = json_line + "\n";
@@ -202,11 +214,17 @@ void send_ble_ndjson(const String& json_line) {
 
 class NusServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer* /*server*/) override {
-    g_ble_client_connected = true;
+    portENTER_CRITICAL(&g_ble_mux);
+    g_ble_rx_len = 0;
+    portEXIT_CRITICAL(&g_ble_mux);
+    g_ble_client_connected.store(true);
     Serial.println("[BLE] Client connected");
   }
   void onDisconnect(BLEServer* server) override {
-    g_ble_client_connected = false;
+    g_ble_client_connected.store(false);
+    portENTER_CRITICAL(&g_ble_mux);
+    g_ble_rx_len = 0;
+    portEXIT_CRITICAL(&g_ble_mux);
     Serial.println("[BLE] Client disconnected; re-advertising");
     server->startAdvertising();
   }
@@ -218,11 +236,17 @@ class NusRxCallbacks : public BLECharacteristicCallbacks {
     if (chunk.empty()) {
       return;
     }
+    const size_t n = chunk.size();
     portENTER_CRITICAL(&g_ble_mux);
-    if (g_ble_rx_buffer.length() + chunk.size() > kMaxBleRxBytes) {
-      g_ble_rx_buffer = "";
+    if (n >= kMaxBleRxBytes) {
+      g_ble_rx_len = 0;
+    } else {
+      if (g_ble_rx_len + n > kMaxBleRxBytes) {
+        g_ble_rx_len = 0;
+      }
+      std::memcpy(g_ble_rx_buf + g_ble_rx_len, chunk.data(), n);
+      g_ble_rx_len += n;
     }
-    g_ble_rx_buffer.concat(chunk.c_str(), chunk.size());
     portEXIT_CRITICAL(&g_ble_mux);
   }
 };
@@ -250,19 +274,35 @@ void setup_ble_uart() {
 }
 
 void poll_ble_rx() {
-  String line;
+  char local_line[kMaxBleRxBytes] = {};
+  size_t line_len = 0;
+  bool has_line = false;
+
   portENTER_CRITICAL(&g_ble_mux);
-  const int nl = g_ble_rx_buffer.indexOf('\n');
-  if (nl >= 0) {
-    line = g_ble_rx_buffer.substring(0, nl);
-    g_ble_rx_buffer.remove(0, nl + 1);
+  void* nl_ptr = std::memchr(g_ble_rx_buf, '\n', g_ble_rx_len);
+  if (nl_ptr != nullptr) {
+    const size_t nl_idx = static_cast<const char*>(nl_ptr) - g_ble_rx_buf;
+    line_len = nl_idx;
+    if (line_len > 0) {
+      std::memcpy(local_line, g_ble_rx_buf, line_len);
+    }
+    const size_t rem = g_ble_rx_len - (nl_idx + 1);
+    if (rem > 0) {
+      std::memmove(g_ble_rx_buf, g_ble_rx_buf + nl_idx + 1, rem);
+    }
+    g_ble_rx_len = rem;
+    has_line = true;
   }
   portEXIT_CRITICAL(&g_ble_mux);
 
-  line.trim();
-  if (line.length() > 0) {
-    String reply = process_json_command(line.c_str(), line.length());
-    send_ble_ndjson(reply);
+  if (has_line) {
+    while (line_len > 0 && (local_line[line_len - 1] == '\r' || local_line[line_len - 1] == ' ')) {
+      --line_len;
+    }
+    if (line_len > 0) {
+      String reply = process_json_command(local_line, line_len);
+      send_ble_ndjson(reply);
+    }
   }
 }
 #endif
@@ -285,6 +325,7 @@ void setup() {
 }
 
 void loop() {
+  update_led_pulse();
 #if TRANSPORT_WIFI_HTTP
   g_http_server.handleClient();
 #endif

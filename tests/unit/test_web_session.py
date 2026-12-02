@@ -235,6 +235,38 @@ def test_session_register_esp32_allocator_and_telemetry_lifecycle() -> None:
             frame = await session.get_frame_payload()
             assert frame["hardware_telemetry"] is not None
             assert frame["hardware_telemetry"]["hardware_hits"] >= 1
+
+            # Failed strict registration preserves existing active engine and allocator
+            with pytest.raises(ValueError, match="bad hw init"):
+                await session.register_esp32_allocator(
+                    ESP32RegisterRequest(
+                        allocator_id="bad_esp32",
+                        transport="wifi_http",
+                        host="127.0.0.1",
+                        port=65432,
+                        timeout_ms=50.0,
+                        fallback_on_error=False,
+                        select_immediately=True,
+                    ),
+                    allocator_factory=lambda: (_ for _ in ()).throw(ValueError("bad hw init")),
+                )
+            assert (await session.list_allocators()).active_allocator_id == "esp32"
+
+            # Offline fallback registration reports connected=False until a hit succeeds
+            offline = await session.register_esp32_allocator(
+                ESP32RegisterRequest(
+                    allocator_id="esp32",
+                    transport="wifi_http",
+                    host="127.0.0.1",
+                    port=65432,
+                    timeout_ms=50.0,
+                    fallback_on_error=True,
+                    select_immediately=True,
+                )
+            )
+            assert offline.health_ok is False
+            assert offline.telemetry is not None
+            assert offline.telemetry["connected"] is False
         finally:
             session.close()
             server.shutdown()

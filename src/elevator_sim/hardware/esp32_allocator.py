@@ -71,13 +71,15 @@ class ESP32Allocator(Allocator):
     def on_simulation_start(self, config: SimulationConfig) -> None:
         """Reset telemetry counters, prepare fallback allocator, and connect transport."""
         self.telemetry.reset()
+        self.telemetry.connected = False
         self._circuit_opened_at = None
         self._fallback.on_simulation_start(config)
         if not self._config.connect_on_start:
             return
         try:
             self._transport.connect()
-            self.telemetry.connected = True
+            if self._transport.transport_name == "ble_uart":
+                self.telemetry.connected = True
         except Exception as exc:
             self.telemetry.connected = False
             self.telemetry.last_error = f"Connect failed: {exc}"
@@ -99,6 +101,8 @@ class ESP32Allocator(Allocator):
         kind: str,
         reason: str,
     ) -> AllocationDecision:
+        if kind in {"timeout", "transport", "circuit_open"}:
+            self.telemetry.connected = False
         self.telemetry.record_fallback(kind, reason)
         threshold = self._config.circuit_breaker_threshold
         if (

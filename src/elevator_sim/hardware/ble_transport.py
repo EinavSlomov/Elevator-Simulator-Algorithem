@@ -6,6 +6,7 @@ import asyncio
 import importlib
 import queue
 import threading
+import time
 from collections.abc import Callable, Coroutine
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 from typing import Any, Protocol, TypeVar
@@ -201,19 +202,19 @@ class BleUartTransport:
         with self._io_lock:
             if self._client is not None and self._client.is_connected:
                 return
-            if self._worker is None:
-                self._worker = _BleLoopWorker()
             client = self._client_factory(
                 self._config.ble_address,
                 self._config.ble_device_name,
             )
+            if self._worker is None:
+                self._worker = _BleLoopWorker()
 
             async def _open() -> None:
                 await client.connect()
                 await client.start_notify(NUS_TX_CHAR_UUID, self._on_tx_notify)
 
             try:
-                self._worker.run(_open(), timeout_s=max(5.0, self._config.timeout_ms / 1000.0))
+                self._worker.run(_open(), timeout_s=max(10.0, self._config.timeout_ms / 1000.0))
             except HardwareDependencyError:
                 raise
             except HardwareTimeoutError:
@@ -256,15 +257,22 @@ class BleUartTransport:
                         response=False,
                     )
 
+            deadline = time.monotonic() + timeout_s
+            remaining_write = max(0.001, deadline - time.monotonic())
             try:
-                self._worker.run(_send_chunks(), timeout_s=timeout_s)
+                self._worker.run(_send_chunks(), timeout_s=remaining_write)
             except HardwareTimeoutError:
                 raise
             except Exception as exc:
                 raise HardwareTransportError(f"BLE GATT write failed: {exc}") from exc
 
+            remaining_wait = deadline - time.monotonic()
+            if remaining_wait <= 0.0:
+                raise HardwareTimeoutError(
+                    f"ESP32 BLE response timed out after {timeout_s:.3f}s"
+                )
             try:
-                line = self._line_queue.get(timeout=timeout_s)
+                line = self._line_queue.get(timeout=remaining_wait)
             except queue.Empty as exc:
                 raise HardwareTimeoutError(
                     f"ESP32 BLE response timed out after {timeout_s:.3f}s"

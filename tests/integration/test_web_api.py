@@ -1,4 +1,6 @@
+import contextlib
 import json
+from collections.abc import Iterator
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -9,14 +11,19 @@ from elevator_sim.web import SimulationSession, create_app
 CONFIGS_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 
-def _make_client() -> TestClient:
+@contextlib.contextmanager
+def _make_client() -> Iterator[TestClient]:
     small_cfg = SimulationConfig.from_json_file(CONFIGS_DIR / "stress_small_2elev.json")
     short_cfg = small_cfg.model_copy(
         update={"traffic": small_cfg.traffic.model_copy(update={"duration_s": 10.0})}
     )
     session = SimulationSession(initial_config=short_cfg)
     app = create_app(session=session)
-    return TestClient(app)
+    try:
+        with TestClient(app) as client:
+            yield client
+    finally:
+        session.close()
 
 
 def test_rest_config_generate_upload_benchmark_and_exports() -> None:

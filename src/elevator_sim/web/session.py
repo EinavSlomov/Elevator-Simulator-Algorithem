@@ -188,11 +188,10 @@ class SimulationSession:
         frame["hardware_telemetry"] = tel_fn() if callable(tel_fn) else None
         return frame
 
-    def _reset_engine_unlocked(
+    def _apply_reset_state_unlocked(
         self,
         *,
         requests: list[CallRequest] | None = None,
-        rebuild: bool = False,
     ) -> None:
         if requests is not None:
             self.requests = list(requests)
@@ -200,14 +199,48 @@ class SimulationSession:
         self._sim_accumulator_s = 0.0
         self._last_stop_event_idx = 0
         self.last_error = None
-        if rebuild:
-            old_close = getattr(self.engine.allocator, "close", None)
-            if callable(old_close):
-                old_close()
-            allocator = self._allocators[self.active_allocator_id].factory()
-            self.engine = SimulationEngine(self.config, allocator, self.requests)
-        else:
-            self.engine.reset(self.requests)
+
+    async def _rebuild_engine_async_unlocked(
+        self,
+        *,
+        allocator_id: str | None = None,
+        config: SimulationConfig | None = None,
+        generator: RequestGenerator | None = None,
+        requests: list[CallRequest] | None = None,
+    ) -> None:
+        target_id = allocator_id if allocator_id is not None else self.active_allocator_id
+        target_cfg = config if config is not None else self.config
+        target_reqs = list(requests) if requests is not None else self.requests
+        entry = self._allocators[target_id]
+        cached_health = self._esp32_last_health.get(target_id)
+
+        def _build() -> SimulationEngine:
+            new_alloc = entry.factory()
+            try:
+                engine = SimulationEngine(target_cfg, new_alloc, target_reqs)
+                if cached_health is not None and hasattr(new_alloc, "telemetry"):
+                    h_ok, h_detail, _ = cached_health
+                    new_alloc.telemetry.connected = bool(h_ok)
+                    if not h_ok:
+                        new_alloc.telemetry.last_error = h_detail
+                return engine
+            except Exception:
+                close_fn = getattr(new_alloc, "close", None)
+                if callable(close_fn):
+                    close_fn()
+                raise
+
+        new_engine = await asyncio.to_thread(_build)
+        old_close = getattr(self.engine.allocator, "close", None)
+        if callable(old_close):
+            old_close()
+        self.active_allocator_id = target_id
+        self.config = target_cfg
+        if generator is not None:
+            self._generator = generator
+        self.requests = target_reqs
+        self.engine = new_engine
+        self._apply_reset_state_unlocked()
 
     def _build_generate_response_unlocked(self) -> GenerateRequestsResponse:
         preview = [
@@ -241,9 +274,11 @@ class SimulationSession:
         generator = RequestGenerator(new_config)
         new_requests = generator.generate()
         async with self._lock:
-            self.config = new_config
-            self._generator = generator
-            self._reset_engine_unlocked(requests=new_requests, rebuild=True)
+            await self._rebuild_engine_async_unlocked(
+                config=new_config,
+                generator=generator,
+                requests=new_requests,
+            )
             self._publish(self._build_frame_unlocked())
             return self.config
 
@@ -251,7 +286,8 @@ class SimulationSession:
         async with self._lock:
             self._generator = RequestGenerator(self.config)
             new_requests = self._generator.generate()
-            self._reset_engine_unlocked(requests=new_requests, rebuild=False)
+            await asyncio.to_thread(self.engine.reset, new_requests)
+            self._apply_reset_state_unlocked(requests=new_requests)
             self._publish(self._build_frame_unlocked())
             return self._build_generate_response_unlocked()
 
@@ -275,7 +311,8 @@ class SimulationSession:
             tmp_path.write_text(text, encoding="utf-8", newline="\n")
             async with self._lock:
                 parsed = load_requests(tmp_path, config=self.config)
-                self._reset_engine_unlocked(requests=parsed, rebuild=False)
+                await asyncio.to_thread(self.engine.reset, parsed)
+                self._apply_reset_state_unlocked(requests=parsed)
                 self._publish(self._build_frame_unlocked())
                 return self._build_generate_response_unlocked()
         finally:
@@ -351,8 +388,7 @@ class SimulationSession:
             entry = self._allocators.get(allocator_id)
             if entry is None:
                 raise KeyError(f"Unknown allocator {allocator_id!r}")
-            self.active_allocator_id = allocator_id
-            self._reset_engine_unlocked(rebuild=True)
+            await self._rebuild_engine_async_unlocked(allocator_id=allocator_id)
             self._publish(self._build_frame_unlocked())
             return entry.to_info()
 
@@ -411,6 +447,10 @@ class SimulationSession:
         reg_id = req.allocator_id.strip() or "esp32"
 
         async with self._lock:
+            prev_entry = self._allocators.get(reg_id)
+            prev_cfg = self._esp32_configs.get(reg_id)
+            prev_health = self._esp32_last_health.get(reg_id)
+
             self._esp32_configs[reg_id] = hw_cfg
             self._esp32_last_health[reg_id] = (health_ok, detail, health_data)
             self._allocators[reg_id] = _RegisteredAllocator(
@@ -420,9 +460,23 @@ class SimulationSession:
                 source="hardware",
                 factory=factory,
             )
-            if req.select_immediately:
-                self.active_allocator_id = reg_id
-                self._reset_engine_unlocked(rebuild=True)
+            if req.select_immediately or self.active_allocator_id == reg_id:
+                try:
+                    await self._rebuild_engine_async_unlocked(allocator_id=reg_id)
+                except Exception:
+                    if prev_entry is not None:
+                        self._allocators[reg_id] = prev_entry
+                    else:
+                        self._allocators.pop(reg_id, None)
+                    if prev_cfg is not None:
+                        self._esp32_configs[reg_id] = prev_cfg
+                    else:
+                        self._esp32_configs.pop(reg_id, None)
+                    if prev_health is not None:
+                        self._esp32_last_health[reg_id] = prev_health
+                    else:
+                        self._esp32_last_health.pop(reg_id, None)
+                    raise
                 self._publish(self._build_frame_unlocked())
             tel_fn = getattr(self.engine.allocator, "get_telemetry", None)
             telemetry = (
@@ -476,7 +530,8 @@ class SimulationSession:
     ) -> dict[str, Any]:
         async with self._lock:
             try:
-                req = self.engine.inject_live_call(
+                req = await asyncio.to_thread(
+                    self.engine.inject_live_call,
                     src=src,
                     target=target,
                     passenger_count=passenger_count,
@@ -528,12 +583,15 @@ class SimulationSession:
         async with self._lock:
             dt_s = self.config.simulation.dt_s
             n_ticks = max(1, round(seconds / dt_s))
-            try:
+
+            def _do_steps() -> None:
                 for _ in range(n_ticks):
                     if self.engine.is_finished:
-                        self.is_playing = False
                         break
                     self.engine.step()
+
+            try:
+                await asyncio.to_thread(_do_steps)
             except AllocatorError as exc:
                 self.is_playing = False
                 self.last_error = str(exc)
@@ -545,7 +603,8 @@ class SimulationSession:
 
     async def reset(self) -> None:
         async with self._lock:
-            self._reset_engine_unlocked(rebuild=False)
+            await asyncio.to_thread(self.engine.reset, self.requests)
+            self._apply_reset_state_unlocked()
             self._publish(self._build_frame_unlocked())
 
     async def advance_playback(self, wall_dt_s: float) -> bool:
@@ -570,11 +629,15 @@ class SimulationSession:
                 return False
 
             self._sim_accumulator_s = max(0.0, self._sim_accumulator_s - steps * dt_s)
-            try:
+
+            def _do_tick_steps() -> None:
                 for _ in range(steps):
                     if self.engine.is_finished:
                         break
                     self.engine.step()
+
+            try:
+                await asyncio.to_thread(_do_tick_steps)
             except AllocatorError as exc:
                 self.is_playing = False
                 self._sim_accumulator_s = 0.0

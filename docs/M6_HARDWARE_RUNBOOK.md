@@ -28,7 +28,7 @@ pio device monitor -b 115200
 ```
 
 ### WiFi Networking Modes
-- **Existing WiFi Router (STA):** Add `-DWIFI_STA_SSID="YourSSID"` and `-DWIFI_STA_PASS="YourPassword"` to `build_flags` in `platformio.ini` before flashing; note the `[WiFi STA] IP: ...` printed on Serial.
+- **Existing WiFi Router (STA):** Add `-DWIFI_STA_SSID=\"YourSSID\"` and `-DWIFI_STA_PASS=\"YourPassword\"` to `build_flags` in `platformio.ini` before flashing; note the `[WiFi STA] IP: ...` printed on Serial.
 - **Direct SoftAP Mode *(default if STA unset or unreachable)*:** Connect your PC to WiFi SSID **`ElevatorESP32-Setup`** (password `elevator123`); the node serves HTTP on **`192.168.4.1:80`**.
 
 ### BLE Advertising Mode
