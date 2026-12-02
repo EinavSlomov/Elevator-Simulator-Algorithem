@@ -25,7 +25,6 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from elevator_sim.allocators import AllocatorError
-from elevator_sim.generator import requests_to_json_dict
 from elevator_sim.web.schemas import (
     AllocatorInfo,
     AllocatorListResponse,
@@ -125,7 +124,7 @@ def create_app(
 
     @app.get("/api/config")
     async def get_config() -> dict[str, Any]:
-        return active_session.config.model_dump()
+        return await active_session.get_config_dict()
 
     @app.post("/api/config")
     async def update_config(payload: dict[str, Any]) -> dict[str, Any]:
@@ -193,9 +192,7 @@ def create_app(
 
     @app.get("/api/export/requests")
     async def export_requests() -> Response:
-        payload = requests_to_json_dict(
-            active_session.requests, config=active_session.config
-        )
+        payload = await active_session.export_requests_dict()
         rendered = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
         return Response(
             content=rendered,
@@ -205,7 +202,7 @@ def create_app(
 
     @app.get("/api/export/config")
     async def export_config() -> Response:
-        rendered = active_session.config.model_dump_json(indent=2) + "\n"
+        rendered = await active_session.export_config_json()
         return Response(
             content=rendered,
             media_type="application/json; charset=utf-8",

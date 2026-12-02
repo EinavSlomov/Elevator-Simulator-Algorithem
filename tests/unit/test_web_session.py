@@ -131,6 +131,18 @@ def test_session_playback_50x_step_kiosk_reset_and_csv_export() -> None:
             assert "CALL," in csv_log
             assert "STOP," in csv_log
 
+            req_json = await session.export_requests_dict()
+            assert req_json["request_count"] == len(session.requests)
+            cfg_json = await session.export_config_json()
+            assert '"random_seed"' in cfg_json
+
+            # Session-level ValueError must not emit duplicate error frames onto sub_q
+            while not sub_q.empty():
+                sub_q.get_nowait()
+            with pytest.raises(ValueError):
+                await session.handle_kiosk_call(src=999, target=0, passenger_count=1)
+            assert sub_q.empty()
+
             await session.reset()
             reset_frame = await session.get_frame_payload()
             assert reset_frame["t"] == 0.0

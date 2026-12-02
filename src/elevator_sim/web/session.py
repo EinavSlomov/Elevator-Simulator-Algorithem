@@ -20,7 +20,7 @@ from elevator_sim.allocators import (
     get_builtin_allocator,
 )
 from elevator_sim.core import CallRequest, SimulationConfig, SimulationEngine
-from elevator_sim.generator import RequestGenerator, load_requests
+from elevator_sim.generator import RequestGenerator, load_requests, requests_to_json_dict
 from elevator_sim.web.schemas import (
     AllocatorInfo,
     AllocatorListResponse,
@@ -219,6 +219,10 @@ class SimulationSession:
         async with self._lock:
             return self._build_frame_unlocked()
 
+    async def get_config_dict(self) -> dict[str, Any]:
+        async with self._lock:
+            return self.config.model_dump()
+
     async def set_config(self, payload: dict[str, Any]) -> SimulationConfig:
         new_config = SimulationConfig.model_validate(payload)
         generator = RequestGenerator(new_config)
@@ -290,11 +294,13 @@ class SimulationSession:
         dest_path = self._temp_dir / f"plugin_{stem_slug}_{uuid4().hex[:8]}.py"
         dest_path.write_text(source_text, encoding="utf-8", newline="\n")
 
+        timeout_ms = float(self.config.simulation.allocator_timeout_ms)
         try:
-            loaded = AlgorithmLoader.load_from_file(
+            loaded = await asyncio.to_thread(
+                AlgorithmLoader.load_from_file,
                 dest_path,
                 wrap_protected=True,
-                timeout_ms=float(self.config.simulation.allocator_timeout_ms),
+                timeout_ms=timeout_ms,
                 abort_on_error=True,
             )
         except Exception:
@@ -352,13 +358,16 @@ class SimulationSession:
                 )
             except (AllocatorError, ValueError) as exc:
                 self.last_error = str(exc)
-                self._publish({"type": "error", "message": str(exc)})
                 raise
 
+            if req.assigned_elevator_id is None:
+                raise RuntimeError(
+                    f"Live call #{req.id} returned without assigned_elevator_id"
+                )
             self.last_error = None
             assignment = KioskAssignmentPayload(
                 request_id=req.id,
-                assigned_elevator_id=int(req.assigned_elevator_id or 0),
+                assigned_elevator_id=req.assigned_elevator_id,
                 src=req.src,
                 target=req.target,
                 passenger_count=req.passenger_count,
@@ -403,7 +412,6 @@ class SimulationSession:
             except AllocatorError as exc:
                 self.is_playing = False
                 self.last_error = str(exc)
-                self._publish({"type": "error", "message": str(exc)})
                 self._publish(self._build_frame_unlocked())
                 raise
             if self.engine.is_finished:
@@ -499,3 +507,11 @@ class SimulationSession:
     async def export_item10_csv(self) -> str:
         async with self._lock:
             return self.engine.recorder.to_item10_csv_string()
+
+    async def export_requests_dict(self) -> dict[str, Any]:
+        async with self._lock:
+            return requests_to_json_dict(self.requests, config=self.config)
+
+    async def export_config_json(self) -> str:
+        async with self._lock:
+            return self.config.model_dump_json(indent=2) + "\n"

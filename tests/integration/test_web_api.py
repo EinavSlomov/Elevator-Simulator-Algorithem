@@ -154,8 +154,14 @@ def test_websocket_sim_stream_kiosk_step_play_pause_and_reset() -> None:
             err_msg = ws.receive_json()
             assert err_msg["type"] == "error"
 
+            # Out-of-bounds kiosk_call hits session layer; must emit single error (no duplicate)
+            ws.send_json({"cmd": "kiosk_call", "src": 999, "target": 0})
+            oob_err = ws.receive_json()
+            assert oob_err["type"] == "error"
+
             ws.send_json({"cmd": "reset"})
             reset_frame = ws.receive_json()
+            assert reset_frame["type"] == "frame"
             assert reset_frame["t"] == 0.0
 
 

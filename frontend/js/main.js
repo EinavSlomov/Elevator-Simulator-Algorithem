@@ -1,24 +1,54 @@
 import { createKioskController, getElevatorColor } from "/js/kiosk.js";
 import { createScoreboardController } from "/js/scoreboard.js";
 
-const PRESET_PATCHES = {
+const BASE_DOORS_CFG = {
+  open_time_s: 1.5,
+  close_time_s: 1.8,
+  min_dwell_s: 2.0,
+  boarding_time_per_person_s: 0.8,
+  alighting_time_per_person_s: 0.6,
+  close_extra_per_person_s: 0.25,
+  max_door_reopens: 5,
+};
+
+const BASE_SIM_CFG = {
+  dt_s: 0.05,
+  drain_timeout_s: 600.0,
+  allocator_timeout_ms: 50.0,
+};
+
+const BASE_TRAFFIC_CFG = {
+  avg_passenger_weight_kg: 75.0,
+  weight_std_kg: 12.0,
+  group_arrival_probability: 0.25,
+  max_group_size: 4,
+  scale_with_elevators: true,
+};
+
+const CANONICAL_PRESETS = {
   default: {
+    schema_version: "1.0",
     building: { name: "Ariel Smart Tower", min_floor: 0, max_floor: 14, floor_height_m: 3.5, lobby_floor: 0 },
-    elevators: { count: 4, capacity_passengers: 10, capacity_kg: 800, initial_floors: [0, 0, 7, 14] },
-    simulation: { random_seed: 42 },
-    traffic: { profile: "stress_wave", difficulty: "heavy", duration_s: 300 },
+    elevators: { count: 4, capacity_passengers: 10, capacity_kg: 800.0, max_speed_mps: 2.5, acceleration_mps2: 1.0, initial_floors: [0, 0, 7, 14] },
+    doors: { ...BASE_DOORS_CFG },
+    simulation: { ...BASE_SIM_CFG, random_seed: 42 },
+    traffic: { ...BASE_TRAFFIC_CFG, profile: "stress_wave", difficulty: "heavy", duration_s: 300.0 },
   },
   small: {
+    schema_version: "1.0",
     building: { name: "Small Stress Tower", min_floor: 0, max_floor: 9, floor_height_m: 3.5, lobby_floor: 0 },
-    elevators: { count: 2, capacity_passengers: 10, capacity_kg: 800, initial_floors: [0, 9] },
-    simulation: { random_seed: 101 },
-    traffic: { profile: "stress_wave", difficulty: "normal", duration_s: 180 },
+    elevators: { count: 2, capacity_passengers: 10, capacity_kg: 800.0, max_speed_mps: 2.5, acceleration_mps2: 1.0, initial_floors: [0, 9] },
+    doors: { ...BASE_DOORS_CFG },
+    simulation: { ...BASE_SIM_CFG, random_seed: 101 },
+    traffic: { ...BASE_TRAFFIC_CFG, profile: "stress_wave", difficulty: "normal", duration_s: 180.0 },
   },
   heavy: {
+    schema_version: "1.0",
     building: { name: "Heavy Stress Tower", min_floor: -2, max_floor: 20, floor_height_m: 3.5, lobby_floor: 0 },
-    elevators: { count: 6, capacity_passengers: 12, capacity_kg: 960, initial_floors: null },
-    simulation: { random_seed: 2026 },
-    traffic: { profile: "stress_wave", difficulty: "extreme", duration_s: 300 },
+    elevators: { count: 6, capacity_passengers: 12, capacity_kg: 960.0, max_speed_mps: 2.5, acceleration_mps2: 1.0, initial_floors: null },
+    doors: { ...BASE_DOORS_CFG },
+    simulation: { ...BASE_SIM_CFG, random_seed: 2026 },
+    traffic: { ...BASE_TRAFFIC_CFG, profile: "stress_wave", difficulty: "extreme", duration_s: 300.0 },
   },
 };
 
@@ -393,6 +423,23 @@ function initApp() {
     }
   });
 
+  // Keep drawers cleanly below top toolbar even when toolbar wraps on narrower viewports
+  const topToolbar = document.getElementById("top-toolbar");
+  const syncDrawerTopOffset = () => {
+    if (!topToolbar) {
+      return;
+    }
+    const bottom = Math.ceil(topToolbar.getBoundingClientRect().bottom);
+    document.documentElement.style.setProperty("--drawer-top", `${bottom + 8}px`);
+  };
+  if (topToolbar) {
+    syncDrawerTopOffset();
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(syncDrawerTopOffset).observe(topToolbar);
+    }
+    window.addEventListener("resize", syncDrawerTopOffset);
+  }
+
   // Drawer toggles
   collapseLeftBtn.addEventListener("click", () => drawerLeft.classList.add("collapsed"));
   collapseRightBtn.addEventListener("click", () => drawerRight.classList.add("collapsed"));
@@ -425,15 +472,11 @@ function initApp() {
   document.querySelectorAll(".preset-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const key = btn.dataset.preset;
-      const patch = PRESET_PATCHES[key];
-      if (!patch || !currentConfig) {
+      const preset = CANONICAL_PRESETS[key];
+      if (!preset) {
         return;
       }
-      const nextCfg = structuredClone(currentConfig);
-      nextCfg.building = { ...nextCfg.building, ...patch.building };
-      nextCfg.elevators = { ...nextCfg.elevators, ...patch.elevators };
-      nextCfg.simulation = { ...nextCfg.simulation, ...patch.simulation };
-      nextCfg.traffic = { ...nextCfg.traffic, ...patch.traffic };
+      const nextCfg = structuredClone(preset);
       populateConfigControls(nextCfg);
       await applyConfigPayload(nextCfg);
     });
