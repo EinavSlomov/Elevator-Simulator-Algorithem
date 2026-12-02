@@ -8,6 +8,7 @@ __all__ = [
     "HardwareDependencyError",
     "HardwareError",
     "HardwareProtocolError",
+    "HardwareTimeoutError",
     "HardwareTransportError",
 ]
 
@@ -18,6 +19,10 @@ class HardwareError(AllocatorError):
 
 class HardwareTransportError(HardwareError):
     """Raised when WiFi HTTP or BLE GATT communication fails or times out."""
+
+
+class HardwareTimeoutError(HardwareTransportError, TimeoutError):
+    """Raised when a hardware allocation request or health probe exceeds its timeout."""
 
 
 class HardwareProtocolError(HardwareError):
