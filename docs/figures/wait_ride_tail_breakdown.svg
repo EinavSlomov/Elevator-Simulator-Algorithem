@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="420" viewBox="0 0 940 420" font-family="Segoe UI, Arial, sans-serif">
+<rect width="940" height="420" rx="12" fill="#0f172a"/>
+<text x="32" y="34" fill="#f8fafc" font-size="18" font-weight="700">4-Elevator Heavy Stress Wave: Wait vs. Ride &amp; P95 Tail Latency</text>
+<text x="32" y="55" fill="#94a3b8" font-size="12">Ariel Smart Tower (F0..14, seed=42) sorted by allocator architecture</text>
+<rect x="32" y="67" width="12" height="12" rx="3" fill="#38bdf8"/>
+<text x="49" y="77" fill="#cbd5e1" font-size="11.5">Mean Wait (W)</text>
+<rect x="165" y="67" width="12" height="12" rx="3" fill="#818cf8"/>
+<text x="182" y="77" fill="#cbd5e1" font-size="11.5">Mean Ride (R)</text>
+<polygon points="300,67 306,73 300,79 294,73" fill="#f43f5e"/>
+<text x="313" y="77" fill="#cbd5e1" font-size="11.5">P95 Total Time</text>
+<line x1="140.0" y1="92" x2="140.0" y2="372" stroke="#1e293b" stroke-width="1"/>
+<text x="140.0" y="400" fill="#94a3b8" font-size="11" text-anchor="middle">0s</text>
+<line x1="296.2" y1="92" x2="296.2" y2="372" stroke="#1e293b" stroke-width="1"/>
+<text x="296.2" y="400" fill="#94a3b8" font-size="11" text-anchor="middle">56s</text>
+<line x1="452.5" y1="92" x2="452.5" y2="372" stroke="#1e293b" stroke-width="1"/>
+<text x="452.5" y="400" fill="#94a3b8" font-size="11" text-anchor="middle">112s</text>
+<line x1="608.8" y1="92" x2="608.8" y2="372" stroke="#1e293b" stroke-width="1"/>
+<text x="608.8" y="400" fill="#94a3b8" font-size="11" text-anchor="middle">169s</text>
+<line x1="765.0" y1="92" x2="765.0" y2="372" stroke="#1e293b" stroke-width="1"/>
+<text x="765.0" y="400" fill="#94a3b8" font-size="11" text-anchor="middle">225s</text>
+<text x="128" y="124.0" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">FCFS</text>
+<rect x="140" y="105.0" width="181.8" height="30.0" rx="3" fill="#38bdf8"/>
+<rect x="321.8" y="105.0" width="105.4" height="30.0" rx="3" fill="#818cf8"/>
+<polygon points="663.7,113.0 670.7,120.0 663.7,127.0 656.7,120.0" fill="#f43f5e"/>
+<text x="922" y="124.0" fill="#cbd5e1" font-size="11" text-anchor="end">T=103.4s | P95=188.5s</text>
+<text x="128" y="180.0" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">Nearest</text>
+<rect x="140" y="161.0" width="160.5" height="30.0" rx="3" fill="#38bdf8"/>
+<rect x="300.5" y="161.0" width="104.1" height="30.0" rx="3" fill="#818cf8"/>
+<polygon points="608.2,169.0 615.2,176.0 608.2,183.0 601.2,176.0" fill="#f43f5e"/>
+<text x="922" y="180.0" fill="#cbd5e1" font-size="11" text-anchor="end">T=95.3s | P95=168.6s</text>
+<text x="128" y="236.0" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">SCANLook</text>
+<rect x="140" y="217.0" width="120.2" height="30.0" rx="3" fill="#38bdf8"/>
+<rect x="260.2" y="217.0" width="111.9" height="30.0" rx="3" fill="#818cf8"/>
+<polygon points="658.7,225.0 665.7,232.0 658.7,239.0 651.7,232.0" fill="#f43f5e"/>
+<text x="922" y="236.0" fill="#cbd5e1" font-size="11" text-anchor="end">T=83.6s | P95=186.7s</text>
+<text x="128" y="292.0" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">SmartDD</text>
+<rect x="140" y="273.0" width="91.6" height="30.0" rx="3" fill="#38bdf8"/>
+<rect x="231.6" y="273.0" width="94.7" height="30.0" rx="3" fill="#818cf8"/>
+<polygon points="455.0,281.0 462.0,288.0 455.0,295.0 448.0,288.0" fill="#f43f5e"/>
+<text x="922" y="292.0" fill="#cbd5e1" font-size="11" text-anchor="end">T=67.1s | P95=113.4s</text>
+<text x="128" y="348.0" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">ESP32 HIL</text>
+<rect x="140" y="329.0" width="92.0" height="30.0" rx="3" fill="#38bdf8"/>
+<rect x="232.0" y="329.0" width="100.9" height="30.0" rx="3" fill="#818cf8"/>
+<polygon points="530.8,337.0 537.8,344.0 530.8,351.0 523.8,344.0" fill="#f43f5e"/>
+<text x="922" y="348.0" fill="#cbd5e1" font-size="11" text-anchor="end">T=69.4s | P95=140.7s</text>
+</svg>
