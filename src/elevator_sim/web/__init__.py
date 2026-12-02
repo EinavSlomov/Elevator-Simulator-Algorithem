@@ -13,6 +13,7 @@ from elevator_sim.web.schemas import (
     SelectAllocatorRequest,
     WsCommandMessage,
 )
+from elevator_sim.web.session import SimulationSession
 
 __all__ = [
     "AllocatorInfo",
@@ -23,5 +24,6 @@ __all__ = [
     "KioskAssignmentPayload",
     "KioskCallRequest",
     "SelectAllocatorRequest",
+    "SimulationSession",
     "WsCommandMessage",
 ]
