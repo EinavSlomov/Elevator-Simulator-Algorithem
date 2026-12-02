@@ -296,6 +296,11 @@ def run_benchmark_matrix(
     }
 
 
+def _finite_non_neg(value: Any) -> float:
+    num = float(value)
+    return max(0.0, num) if math.isfinite(num) else 0.0
+
+
 def _safe_axis_ceiling(values: list[float]) -> float:
     raw_max = max((v for v in values if math.isfinite(v) and v >= 0.0), default=1.0)
     if raw_max <= 1e-6:
@@ -375,7 +380,7 @@ def render_grouped_bar_svg(
             f"{html.escape(cat)}</text>"
         )
         for s_idx, (_s_name, color, vals) in enumerate(series):
-            val = max(0.0, float(vals[c_idx])) if c_idx < len(vals) else 0.0
+            val = _finite_non_neg(vals[c_idx]) if c_idx < len(vals) else 0.0
             bar_h = (val / y_max) * plot_h
             bx = gx + s_idx * (bar_w + bar_gap)
             by = pad_t + plot_h - bar_h
@@ -445,9 +450,9 @@ def render_stacked_latency_svg(
     bar_h = min(30.0, row_h * 0.58)
 
     for idx, row in enumerate(rows):
-        wait_s = max(0.0, float(row.get("avg_wait_time_s", 0.0)))
-        ride_s = max(0.0, float(row.get("avg_ride_time_s", 0.0)))
-        p95_s = max(0.0, float(row.get("p95_total_time_s", 0.0)))
+        wait_s = _finite_non_neg(row.get("avg_wait_time_s", 0.0))
+        ride_s = _finite_non_neg(row.get("avg_ride_time_s", 0.0))
+        p95_s = _finite_non_neg(row.get("p95_total_time_s", 0.0))
         total_s = wait_s + ride_s
 
         cy = pad_t + (idx + 0.5) * row_h

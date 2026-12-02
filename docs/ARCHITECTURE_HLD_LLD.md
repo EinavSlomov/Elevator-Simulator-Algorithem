@@ -12,7 +12,7 @@ Given a discrete-time building with elevator fleet $E = \{0, \dots, M - 1\}$, fl
 - **Ride Time:** $R_i = t_{\text{alight}, i} - t_{\text{board}, i}$
 - **Total Service Time (Primary Objective):**
   $$T_i = W_i + R_i = t_{\text{alight}, i} - t_{\text{call}, i}$$
-- **Objective Function:** Choose elevator assignments $a(r_i) \in E$ minimizing passenger-weighted mean Total Service Time:
+- **Objective Function:** Choose elevator assignments $a(r_i) \in E$ minimizing mean Total Service Time across requests (with optional onboard passenger-weighted scaling in the C++17 ESP32 heuristic):
   $$\min \frac{1}{N} \sum_{i=1}^{N} T_i$$
   subject to:
   1. **Immediate Kiosk Commitment:** Upon assignment at $t_{\text{call}, i}$, passenger $r_i$ boards only elevator $a(r_i)$ (`Option 2` stop-queue re-ordering is permitted within physics bounds via validated `stop_queue_override`).
@@ -147,7 +147,7 @@ classDiagram
         +List~CallRequest~ assigned_waiting
         +braking_distance_m() float
         +can_stop_at_floor(floor) bool
-        +step(dt_s, current_time_s) List
+        +step(dt, current_time, doors_cfg) List
         +to_snapshot() ElevatorSnapshot
     }
 
@@ -178,7 +178,7 @@ classDiagram
         +float current_time_s
         +step() None
         +run_headless() BenchmarkResult
-        +inject_live_call(src, target, pax) CallRequest
+        +inject_live_call(source_floor, target_floor, passenger_count=1, weight_kg=None) CallRequest
         +get_ui_frame(...) Map
         +reset(requests) None
     }
@@ -188,7 +188,7 @@ classDiagram
         +String name
         +String version
         +on_simulation_start(config) None
-        +allocate(request, building)* AllocationDecision
+        +allocate(request, building)* AllocationDecision | int
         +on_tick(building) None
     }
 
@@ -201,7 +201,8 @@ classDiagram
     }
 
     class ProtectedAllocator {
-        +float timeout_ms
+        +float _configured_timeout_ms
+        +float _effective_timeout_ms
         +bool abort_on_error
         +allocate(request, building) AllocationDecision
     }
@@ -257,7 +258,7 @@ sequenceDiagram
     E->>E: validate_stop_queue_override (braking, targets, direction)
     E->>B: add_waiting_request(req)
     E->>C: assign_call(req) and merge LOOK stops
-    E->>C: step(dt_s, current_time_s)
+    E->>C: step(dt, current_time, doors_cfg)
     alt Late caller arrives during DOORS_CLOSING
         C->>C: Re-open door if reopen_count < max_door_reopens
     end

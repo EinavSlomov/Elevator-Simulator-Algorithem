@@ -93,6 +93,7 @@ def test_markdown_deliverables_have_valid_local_links_and_no_stale_planned_marke
         REPO_ROOT / "docs" / "RESULTS_AND_CONCLUSIONS.md",
         REPO_ROOT / "docs" / "DEMO_RUNBOOK.md",
         REPO_ROOT / "docs" / "M6_HARDWARE_RUNBOOK.md",
+        REPO_ROOT / "docs" / "M7_REVIEW.md",
     ]
     for md_path in docs_to_check:
         assert md_path.is_file(), f"Missing deliverable doc: {md_path}"
