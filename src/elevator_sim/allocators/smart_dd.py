@@ -5,7 +5,12 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 
-from elevator_sim.allocators.base import AlgorithmExecutionError, Allocator
+from elevator_sim.allocators.base import (
+    OPEN_DOOR_STATES,
+    AlgorithmExecutionError,
+    Allocator,
+    is_free_turnaround_at_door,
+)
 from elevator_sim.core import (
     AllocationDecision,
     BuildingSnapshot,
@@ -21,13 +26,6 @@ from elevator_sim.core import (
 __all__ = ["SmartDestinationDispatchAllocator"]
 
 _POS_EPS_M = 0.02
-_OPEN_DOOR_STATES = frozenset(
-    {
-        ElevatorState.DOORS_OPENING,
-        ElevatorState.BOARDING,
-        ElevatorState.DOORS_CLOSING,
-    }
-)
 
 
 def _can_fit(
@@ -87,10 +85,11 @@ def _resolve_sweep_direction(
         return Direction.UP
     if elev.velocity_mps < 0.0:
         return Direction.DOWN
-    if elev.state in _OPEN_DOOR_STATES and elev.direction != Direction.IDLE:
-        return elev.direction
-    if elev.direction != Direction.IDLE:
-        return elev.direction
+    if not is_free_turnaround_at_door(elev):
+        if elev.state in OPEN_DOOR_STATES and elev.direction != Direction.IDLE:
+            return elev.direction
+        if elev.direction != Direction.IDLE:
+            return elev.direction
     if elev.stop_queue:
         first_m = elev.stop_queue[0] * floor_h
         if abs(first_m - elev.position_m) > _POS_EPS_M:
@@ -135,7 +134,7 @@ def _split_existing_queue(
         if phase == 1:
             if not leg1:
                 if _is_reachable_in_sweep(floor, elev, floor_h, sweep_dir, a_max) or (
-                    elev.state in _OPEN_DOOR_STATES and floor == elev.current_floor
+                    elev.state in OPEN_DOOR_STATES and floor == elev.current_floor
                 ):
                     leg1.append(floor)
                     continue
@@ -168,7 +167,7 @@ def _insert_call_into_snapshot_queue(
         elev.stop_queue, sweep_dir, elev, floor_h, a_max
     )
 
-    at_door_stop = elev.state in _OPEN_DOOR_STATES
+    at_door_stop = elev.state in OPEN_DOOR_STATES
     at_same_door = (
         at_door_stop
         and req.src == elev.current_floor
@@ -204,7 +203,7 @@ class SmartDestinationDispatchAllocator(Allocator):
     def __init__(
         self,
         *,
-        alpha: float = 0.5,
+        alpha: float = 0.65,
         grouping_bonus_s: float = 1.5,
         overload_penalty_s: float = 120.0,
     ) -> None:
@@ -248,13 +247,14 @@ class SmartDestinationDispatchAllocator(Allocator):
         dropoffs: dict[int, float] = {}
         overflow_count = 0
 
-        if elev.state in _OPEN_DOOR_STATES:
+        if elev.state in OPEN_DOOR_STATES:
             cur_floor = elev.current_floor
-            dep_dir = (
-                (Direction.UP if queue[0] > cur_floor else Direction.DOWN)
-                if queue and queue[0] != cur_floor
-                else elev.direction
-            )
+            if queue and queue[0] != cur_floor:
+                dep_dir = Direction.UP if queue[0] > cur_floor else Direction.DOWN
+            elif is_free_turnaround_at_door(elev):
+                dep_dir = Direction.IDLE
+            else:
+                dep_dir = elev.direction
             time_s, pax, kg, extra_ovf = self._advance_ongoing_door_phase(
                 elev=elev,
                 cur_floor=cur_floor,
@@ -433,7 +433,7 @@ class SmartDestinationDispatchAllocator(Allocator):
         request: CallRequestSnapshot,
         building: BuildingSnapshot,
     ) -> float:
-        old_dropoffs, _ = self._simulate_queue_dropoffs(
+        old_dropoffs, old_overflows = self._simulate_queue_dropoffs(
             elev, elev.stop_queue, building
         )
         new_queue = _insert_call_into_snapshot_queue(
@@ -458,7 +458,8 @@ class SmartDestinationDispatchAllocator(Allocator):
             request.target in elev.stop_queue
         )
         grouping_credit = self.grouping_bonus_s * grouping_hits
-        overflow_cost = self.overload_penalty_s * new_overflows
+        added_overflows = max(0, new_overflows - old_overflows)
+        overflow_cost = self.overload_penalty_s * added_overflows
         return (
             delta_new
             + (self.alpha * delta_existing)

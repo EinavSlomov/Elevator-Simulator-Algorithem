@@ -13,7 +13,7 @@ defined in the file):
 
 from __future__ import annotations
 
-from elevator_sim.allocators import Allocator
+from elevator_sim.allocators import AlgorithmExecutionError, Allocator
 from elevator_sim.core.models import (
     BuildingSnapshot,
     CallRequestSnapshot,
@@ -32,6 +32,10 @@ class LeastLoadedDestinationAllocator(Allocator):
         request: CallRequestSnapshot,
         building: BuildingSnapshot,
     ) -> int:
+        if not building.elevators:
+            raise AlgorithmExecutionError(
+                f"Allocator {self.name!r} received building with zero elevators"
+            )
         req_y = request.src * building.floor_height_m
 
         def _score(elev: ElevatorSnapshot) -> tuple[float, int]:

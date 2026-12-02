@@ -9,6 +9,8 @@ from elevator_sim.core import (
     AllocatorProtocol,
     BuildingSnapshot,
     CallRequestSnapshot,
+    ElevatorSnapshot,
+    ElevatorState,
     InvalidStopQueueOverrideWarning,
     SimulationConfig,
     validate_stop_queue_override,
@@ -23,9 +25,28 @@ __all__ = [
     "AllocatorError",
     "AllocatorProtocol",
     "InvalidStopQueueOverrideWarning",
+    "OPEN_DOOR_STATES",
+    "is_free_turnaround_at_door",
     "normalize_allocation_decision",
     "validate_stop_queue_override",
 ]
+
+OPEN_DOOR_STATES = frozenset(
+    {
+        ElevatorState.DOORS_OPENING,
+        ElevatorState.BOARDING,
+        ElevatorState.DOORS_CLOSING,
+    }
+)
+
+
+def is_free_turnaround_at_door(elev: ElevatorSnapshot) -> bool:
+    """Return True when an open-door car has no queued stops or continuing onboard riders."""
+    return (
+        elev.state in OPEN_DOOR_STATES
+        and not elev.stop_queue
+        and all(req.target == elev.current_floor for req in elev.onboard_requests)
+    )
 
 
 class AllocatorError(Exception):

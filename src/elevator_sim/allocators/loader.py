@@ -188,8 +188,10 @@ class ProtectedAllocator(Allocator):
     ) -> None:
         validated_timeout = _validate_positive_timeout(timeout_ms)
         self.inner = inner
-        self.name = getattr(inner, "name", type(inner).__name__)
-        self.version = getattr(inner, "version", "1.0")
+        raw_name = str(getattr(inner, "name", "") or "").strip()
+        raw_version = str(getattr(inner, "version", "") or "").strip()
+        self.name = raw_name or type(inner).__name__
+        self.version = raw_version or "1.0"
         self._configured_timeout_ms = validated_timeout
         self._effective_timeout_ms = (
             validated_timeout if validated_timeout is not None else _DEFAULT_TIMEOUT_MS
@@ -232,6 +234,8 @@ class ProtectedAllocator(Allocator):
     def on_simulation_start(self, config: SimulationConfig) -> None:
         self._last_config = config
         self._fallback_started = False
+        self.faults.clear()
+        self.max_observed_ms = 0.0
         self._effective_timeout_ms = (
             self._configured_timeout_ms
             if self._configured_timeout_ms is not None
@@ -353,6 +357,13 @@ class AlgorithmLoader:
         abort_on_error: bool = True,
     ) -> Allocator:
         """Load an Allocator subclass or standalone allocate() function from a .py file."""
+        if not wrap_protected and (
+            timeout_ms is not None or fallback is not None or not abort_on_error
+        ):
+            raise ValueError(
+                "Protection options (timeout_ms, fallback, abort_on_error=False) "
+                "require wrap_protected=True"
+            )
         source = Path(path)
         if not source.exists() or not source.is_file():
             raise AlgorithmLoadError(f"Plugin file not found: {source}")
@@ -390,8 +401,9 @@ class AlgorithmLoader:
         source: Path,
         mod_name: str,
     ) -> Allocator:
-        if hasattr(module, "ALLOCATOR_CLASS"):
-            return cls._instantiate_class(module.ALLOCATOR_CLASS, source)
+        explicit_cls = getattr(module, "ALLOCATOR_CLASS", None)
+        if explicit_cls is not None:
+            return cls._instantiate_class(explicit_cls, source)
 
         candidates = [
             obj

@@ -234,3 +234,79 @@ def test_smart_dd_respects_braking_commit_and_runs_well_under_timeout_budget() -
         assert 0 <= res.elevator_id < 6
     elapsed_ms_per_call = ((time.perf_counter() - t0) * 1000.0) / 100.0
     assert elapsed_ms_per_call < 5.0
+
+
+def test_smart_dd_treats_empty_open_door_turnaround_as_free_pickup() -> None:
+    alloc = SmartDestinationDispatchAllocator()
+    alloc.on_simulation_start(SimulationConfig())
+
+    # Car 0 is empty, doors opening at floor 0 after finishing 5->0 (stale direction DOWN)
+    # Car 1 is IDLE at floor 1 (one floor away). Incoming call (0->10, UP) should take Car 0.
+    bldg = _building(
+        (
+            _elev(
+                elev_id=0,
+                floor=0,
+                direction=Direction.DOWN,
+                state=ElevatorState.DOORS_OPENING,
+                door_open_ratio=0.5,
+                door_timer_s=0.75,
+                stop_queue=(),
+            ),
+            _elev(elev_id=1, floor=1, direction=Direction.IDLE, state=ElevatorState.IDLE),
+        ),
+        now=10.0,
+    )
+    req = _req(req_id=300, call_time=10.0, src=0, target=10)
+    decision = alloc.allocate(req, bldg)
+    assert decision.elevator_id == 0
+
+
+def test_smart_dd_only_penalizes_newly_induced_overflow() -> None:
+    alloc = SmartDestinationDispatchAllocator()
+    alloc.on_simulation_start(SimulationConfig())
+
+    # Car 0 is at floor 1 with 8/10 pax going 0->14 and a 4-pax waiting call at floor 10
+    # (which already overflows once at floor 10).
+    # Incoming short call (2->5, 1 pax) fits (9/10) and alights BEFORE floor 10 -> 0 added ovf!
+    onb = _req(
+        req_id=310,
+        call_time=0.5,
+        src=0,
+        target=14,
+        pax=8,
+        weight_kg=600.0,
+        assigned_id=0,
+        state=CallState.ONBOARD,
+    )
+    existing_w = _req(
+        req_id=311,
+        call_time=1.0,
+        src=10,
+        target=14,
+        pax=4,
+        weight_kg=300.0,
+        assigned_id=0,
+        state=CallState.WAITING,
+    )
+    bldg = _building(
+        (
+            _elev(
+                elev_id=0,
+                floor=1,
+                direction=Direction.UP,
+                state=ElevatorState.IDLE,
+                stop_queue=(10, 14),
+                onboard=(onb,),
+                waiting=(existing_w,),
+            ),
+            _elev(elev_id=1, floor=20, direction=Direction.IDLE, state=ElevatorState.IDLE),
+        ),
+        now=2.0,
+        max_floor=20,
+    )
+    short_req = _req(req_id=312, call_time=2.0, src=2, target=5, pax=1, weight_kg=75.0)
+    scores = alloc.score_elevators(short_req, bldg)
+    assert scores[0] < 40.0
+    assert scores[0] < scores[1]
+    assert alloc.allocate(short_req, bldg).elevator_id == 0

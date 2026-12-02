@@ -49,7 +49,7 @@ def resolve_allocator(
         return get_builtin_allocator(cleaned)
 
     candidate_path = Path(cleaned)
-    if cleaned.lower().endswith(".py") or candidate_path.exists():
+    if cleaned.lower().endswith(".py") or candidate_path.is_file():
         return AlgorithmLoader.load_from_file(
             candidate_path,
             wrap_protected=wrap_protected,
@@ -69,8 +69,17 @@ def run_benchmark_suite(
     timeout_ms: float | None = None,
 ) -> list[tuple[BenchmarkResult, str]]:
     """Run all selected allocators on identical config/requests and capture logs."""
+    effective_timeout = (
+        timeout_ms
+        if timeout_ms is not None
+        else float(config.simulation.allocator_timeout_ms)
+    )
     allocators = [
-        resolve_allocator(spec, timeout_ms=timeout_ms, wrap_protected=wrap_protected)
+        resolve_allocator(
+            spec,
+            timeout_ms=effective_timeout if wrap_protected else None,
+            wrap_protected=wrap_protected,
+        )
         for spec in allocator_specs
     ]
 
@@ -258,26 +267,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             out_log_dir=args.out_log,
             wrap_protected=not args.no_timeout,
         )
+        results = [res for res, _ in outputs]
+        if args.out_json is not None:
+            args.out_json.parent.mkdir(parents=True, exist_ok=True)
+            payload: dict[str, Any] = {
+                "schema_version": "1.0",
+                "config_hash": config.config_hash(),
+                "request_count": len(requests),
+                "results": [asdict(res) for res in results],
+            }
+            args.out_json.write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
     except (AllocatorError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
-    results = [res for res, _ in outputs]
     print(format_benchmark_table(results))
-
-    if args.out_json is not None:
-        args.out_json.parent.mkdir(parents=True, exist_ok=True)
-        payload: dict[str, Any] = {
-            "schema_version": "1.0",
-            "config_hash": config.config_hash(),
-            "request_count": len(requests),
-            "results": [asdict(res) for res in results],
-        }
-        args.out_json.write_text(
-            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-            newline="\n",
-        )
     return 0
 
 

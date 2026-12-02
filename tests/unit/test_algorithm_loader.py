@@ -254,3 +254,37 @@ def test_protected_allocator_validates_returns_enforces_timeout_and_supports_fal
     with pytest.raises(AlgorithmTimeoutError):
         prot_slow.allocate(req, bldg)
     assert len(prot_slow.faults) == 1
+
+    # I1: reset (on_simulation_start) clears stale faults & max_observed_ms
+    prot_fb.max_observed_ms = 999.0
+    prot_fb.on_simulation_start(cfg)
+    assert prot_fb.faults == []
+    assert prot_fb.max_observed_ms < 5.0
+
+
+def test_loader_rejects_ignored_protection_kwargs_and_handles_null_class_and_int_name(
+    tmp_path: Path,
+) -> None:
+    req, bldg = _sample_inputs(fleet_size=2)
+    plugin_null = tmp_path / "placeholder_attr.py"
+    plugin_null.write_text(
+        "from elevator_sim.allocators import Allocator\n\n"
+        "ALLOCATOR_CLASS = None\n\n"
+        "class NumericNamePlugin(Allocator):\n"
+        "    name = 42  # type: ignore[assignment]\n"
+        "    version = 2  # type: ignore[assignment]\n\n"
+        "    def allocate(self, request, building):\n"
+        "        return 0\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    with pytest.raises(ValueError):
+        AlgorithmLoader.load_from_file(plugin_null, timeout_ms=10.0)
+    with pytest.raises(ValueError):
+        AlgorithmLoader.load_from_file(plugin_null, abort_on_error=False)
+
+    loaded = AlgorithmLoader.load_from_file(plugin_null, wrap_protected=True)
+    assert isinstance(loaded.name, str)
+    assert isinstance(loaded.version, str)
+    assert loaded.allocate(req, bldg) == AllocationDecision(elevator_id=0)

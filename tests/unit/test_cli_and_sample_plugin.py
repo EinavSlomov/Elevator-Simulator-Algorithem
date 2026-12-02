@@ -1,9 +1,16 @@
 import json
 from pathlib import Path
 
-from elevator_sim.allocators import AlgorithmLoader
-from elevator_sim.cli import main
+import pytest
+
+from elevator_sim.allocators import (
+    AlgorithmExecutionError,
+    AlgorithmLoader,
+    AlgorithmLoadError,
+)
+from elevator_sim.cli import main, resolve_allocator
 from elevator_sim.core import SimulationConfig, SimulationEngine
+from elevator_sim.core.models import BuildingSnapshot, CallRequestSnapshot, CallState, Direction
 from elevator_sim.generator import RequestGenerator
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -127,3 +134,46 @@ def test_cli_returns_nonzero_exit_on_missing_file_or_unknown_allocator(
     )
     assert rc_missing_reqs != 0
     assert capsys.readouterr().err.strip()
+
+    with pytest.raises(AlgorithmLoadError, match="Unknown built-in allocator"):
+        resolve_allocator("")
+    with pytest.raises(AlgorithmLoadError, match="Unknown built-in allocator"):
+        resolve_allocator(str(tmp_path))
+
+    rc_out_json_dir = main(
+        [
+            "--config",
+            str(CONFIGS_DIR / "stress_small_2elev.json"),
+            "--out-json",
+            str(tmp_path),
+        ]
+    )
+    assert rc_out_json_dir != 0
+    assert capsys.readouterr().err.strip()
+
+
+def test_sample_external_allocator_rejects_empty_fleet() -> None:
+    plugin = AlgorithmLoader.load_from_file(EXAMPLES_DIR / "sample_external_allocator.py")
+    req = CallRequestSnapshot(
+        id=1,
+        call_time=0.0,
+        src=0,
+        target=5,
+        direction=Direction.UP,
+        passenger_count=1,
+        weight_kg=75.0,
+        assigned_elevator_id=None,
+        state=CallState.PENDING,
+    )
+    empty_bldg = BuildingSnapshot(
+        current_time_s=0.0,
+        min_floor=0,
+        max_floor=10,
+        lobby_floor=0,
+        floor_height_m=3.5,
+        elevators=(),
+        active_waiting_count=0,
+        config_summary={},
+    )
+    with pytest.raises(AlgorithmExecutionError):
+        plugin.allocate(req, empty_bldg)

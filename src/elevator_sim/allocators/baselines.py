@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from elevator_sim.allocators.base import AlgorithmExecutionError, Allocator
+from elevator_sim.allocators.base import (
+    AlgorithmExecutionError,
+    Allocator,
+    is_free_turnaround_at_door,
+)
 from elevator_sim.core import (
     BuildingSnapshot,
     CallRequestSnapshot,
@@ -49,7 +53,7 @@ def _would_exceed_capacity(
 
 
 def _effective_sweep_direction(elev: ElevatorSnapshot) -> Direction:
-    if elev.state is ElevatorState.IDLE:
+    if elev.state is ElevatorState.IDLE or is_free_turnaround_at_door(elev):
         return Direction.IDLE
     if elev.velocity_mps > 0.0:
         return Direction.UP

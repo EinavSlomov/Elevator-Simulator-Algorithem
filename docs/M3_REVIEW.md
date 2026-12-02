@@ -7,7 +7,7 @@
 **Baseline Verification:** `158 passed` (`pytest`), `All checks passed!` (`ruff check src tests`), clean working tree on `main`  
 **Verdict:** **Ready for M4 after a focused M3.1 hardening pass** (`2 Critical`, `3 Important`, `2 Test-Hardening Recommendations`)
 
-> **M3.1 Status (Pending Remediation):** Implement `C1–C2`, `I1–I3`, and `R1–R2` with TDD regression tests before starting M4 (FastAPI/WebSocket bridge & 3D Web GUI).
+> **M3.1 Status (Implemented):** All Critical (`C1–C2`), Important (`I1–I3`), and Test-Hardening (`R1–R2`) findings below have been implemented with TDD regression tests and verified passing (`163 passed`, `ruff` clean).
 
 ---
 

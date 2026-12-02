@@ -185,3 +185,31 @@ def test_scan_look_allocator_avoids_car_already_past_braking_commit_distance() -
         )
     )
     assert alloc.allocate(_make_req(src=5, target=9), bldg) == 1
+
+
+def test_scan_look_treats_empty_open_door_turnaround_as_aligned_at_floor() -> None:
+    alloc = SCANLookAllocator()
+    alloc.on_simulation_start(SimulationConfig())
+
+    # Car 0 is empty at floor 0, DOORS_OPENING with stale incoming direction=DOWN and stop_queue=().
+    # Car 1 is IDLE at floor 0 too, or at floor 0 vs Car 0 with 1 stop? Wait: Car 0 at floor 0
+    # vs Car 1 moving UP at floor 0 (passed braking commit?); simpler: _effective_sweep_direction
+    # returns IDLE when free turnaround, so dist_m == 0.0 and Car 0 wins over Car 1 at floor 1!
+    bldg = _make_building(
+        (
+            _make_elev(
+                elev_id=0,
+                floor=0,
+                direction=Direction.DOWN,
+                state=ElevatorState.DOORS_OPENING,
+                stop_queue=(),
+            ),
+            _make_elev(
+                elev_id=1,
+                floor=1,
+                direction=Direction.IDLE,
+                state=ElevatorState.IDLE,
+            ),
+        )
+    )
+    assert alloc.allocate(_make_req(src=0, target=8), bldg) == 0

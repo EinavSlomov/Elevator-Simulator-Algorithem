@@ -10,6 +10,7 @@ from elevator_sim.allocators import (
     InvalidStopQueueOverrideWarning,
     NearestElevatorAllocator,
     ProtectedAllocator,
+    SCANLookAllocator,
     SmartDestinationDispatchAllocator,
     get_builtin_allocator,
 )
@@ -82,12 +83,16 @@ def test_smart_dd_outperforms_fcfs_and_nearest_on_stress_wave_benchmarks() -> No
         near_res = SimulationEngine(
             default_180, NearestElevatorAllocator(), reqs
         ).run_headless()
+        scan_res = SimulationEngine(
+            default_180, SCANLookAllocator(), reqs
+        ).run_headless()
         smart_res = SimulationEngine(
             default_180, SmartDestinationDispatchAllocator(), reqs
         ).run_headless()
         assert smart_res.unserved_requests == 0
         assert smart_res.avg_total_time_s < fcfs_res.avg_total_time_s
         assert smart_res.avg_total_time_s < near_res.avg_total_time_s
+        assert smart_res.avg_total_time_s < scan_res.avg_total_time_s
 
     small_cfg = SimulationConfig.from_json_file(CONFIGS_DIR / "stress_small_2elev.json")
     small_reqs = RequestGenerator(small_cfg).generate()
