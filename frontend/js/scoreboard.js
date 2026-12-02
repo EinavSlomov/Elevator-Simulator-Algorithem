@@ -161,8 +161,44 @@ export function createScoreboardController({
       tdChk.appendChild(chk);
 
       const tdSim = document.createElement("td");
-      tdSim.textContent = row.simName || "Sim";
-      tdSim.title = row.simName || "";
+      const simSpan = document.createElement("span");
+      simSpan.className = "sim-name-editable";
+      simSpan.textContent = row.simName || "Sim";
+      simSpan.title = "Click to rename simulation";
+      simSpan.addEventListener("click", () => {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "sim-name-inline-input";
+        input.value = row.simName || "";
+        let finished = false;
+        const commit = (save) => {
+          if (finished) {
+            return;
+          }
+          finished = true;
+          if (save) {
+            const trimmed = input.value.trim();
+            if (trimmed) {
+              row.simName = trimmed;
+              persistSavedRuns();
+            }
+          }
+          renderSavedRuns();
+        };
+        input.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            commit(true);
+          } else if (ev.key === "Escape") {
+            commit(false);
+          }
+        });
+        input.addEventListener("blur", () => commit(true));
+        tdSim.innerHTML = "";
+        tdSim.appendChild(input);
+        input.focus();
+        input.select();
+      });
+      tdSim.appendChild(simSpan);
 
       const tdProf = document.createElement("td");
       tdProf.textContent = row.scenarioProfile || "-";

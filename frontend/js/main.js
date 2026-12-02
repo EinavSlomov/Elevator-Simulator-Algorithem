@@ -518,6 +518,39 @@ function initApp() {
   toggleLeftBtn.addEventListener("click", () => drawerLeft.classList.toggle("collapsed"));
   toggleRightBtn.addEventListener("click", () => drawerRight.classList.toggle("collapsed"));
 
+  // Horizontal drawer resizing via inner edge handles
+  document.querySelectorAll(".drawer-resizer").forEach((handle) => {
+    handle.addEventListener("pointerdown", (ev) => {
+      const side = handle.dataset.resize;
+      const targetDrawer = side === "left" ? drawerLeft : drawerRight;
+      if (!targetDrawer) {
+        return;
+      }
+      ev.preventDefault();
+      handle.classList.add("dragging");
+      const startX = ev.clientX;
+      const startWidth = targetDrawer.getBoundingClientRect().width;
+      const minW = 260;
+      const maxW = Math.max(320, Math.min(640, window.innerWidth - 120));
+
+      const onMove = (moveEv) => {
+        const dx = moveEv.clientX - startX;
+        const nextW = side === "left" ? startWidth + dx : startWidth - dx;
+        const clamped = Math.max(minW, Math.min(maxW, nextW));
+        targetDrawer.style.width = `${Math.round(clamped)}px`;
+      };
+
+      const onUp = () => {
+        handle.classList.remove("dragging");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+  });
+
   // Tab switching inside drawers
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {

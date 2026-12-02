@@ -416,6 +416,47 @@ textarea:focus {
   pointer-events: none;
 }
 
+.drawer-resizer {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 7px;
+  cursor: ew-resize;
+  z-index: 25;
+  border-radius: 4px;
+  transition: background 0.14s ease;
+}
+
+.drawer-resizer-right {
+  right: -3px;
+}
+
+.drawer-resizer-left {
+  left: -3px;
+}
+
+.drawer-resizer:hover,
+.drawer-resizer.dragging {
+  background: rgba(37, 99, 235, 0.28);
+}
+
+.sim-name-editable {
+  cursor: pointer;
+  border-bottom: 1px dashed var(--border-strong);
+  padding-bottom: 1px;
+}
+
+.sim-name-editable:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.sim-name-inline-input {
+  width: 110px !important;
+  padding: 2px 5px !important;
+  font-size: 11px !important;
+}
+
 .drawer-header {
   display: flex;
   align-items: center;

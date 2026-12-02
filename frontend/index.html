@@ -85,6 +85,7 @@
 
     <!-- Left Drawer: Control & Inputs (Open by default) -->
     <aside id="drawer-left" class="glass-panel drawer drawer-left">
+      <div class="drawer-resizer drawer-resizer-right" data-resize="left" title="Drag to resize"></div>
       <div class="drawer-header">
         <h2>Controls &amp; Inputs</h2>
         <button id="btn-collapse-left" class="btn btn-mini" type="button" aria-label="Collapse Left Drawer">
@@ -284,8 +285,9 @@
       </div>
     </aside>
 
-    <!-- Right Drawer: Data, Benchmarks & Logs (Collapsed by default) -->
-    <aside id="drawer-right" class="glass-panel drawer drawer-right collapsed">
+    <!-- Right Drawer: Data, Benchmarks & Logs (Open by default) -->
+    <aside id="drawer-right" class="glass-panel drawer drawer-right">
+      <div class="drawer-resizer drawer-resizer-left" data-resize="right" title="Drag to resize"></div>
       <div class="drawer-header">
         <button id="btn-collapse-right" class="btn btn-mini" type="button" aria-label="Collapse Right Drawer">
           &rsaquo;
@@ -377,6 +379,13 @@
                 </div>
 
                 <div id="fleet-status-list" class="fleet-list"></div>
+              </div>
+            </details>
+
+            <details class="accordion">
+              <summary class="accordion-summary">Live Events</summary>
+              <div class="accordion-body">
+                <ul id="event-ticker" class="event-ticker"></ul>
               </div>
             </details>
           </section>
@@ -526,25 +535,8 @@
               href="/api/export/bundle?name=Sim_1_-_Default_Tower"
               download="Sim_1_-_Default_Tower_bundle.zip"
             >
-              Download Current Run Bundle (.zip)
+              Download Run Bundle (.zip)
             </a>
-
-            <details class="accordion">
-              <summary class="accordion-summary">Individual Files</summary>
-              <div class="accordion-body">
-                <div class="export-row">
-                  <a id="btn-export-config" class="btn btn-mini" href="/api/export/config" download="simulation_config.json">
-                    Config JSON
-                  </a>
-                  <a id="btn-export-requests" class="btn btn-mini" href="/api/export/requests" download="requests.json">
-                    Requests JSON
-                  </a>
-                  <a id="btn-export-log" class="btn btn-mini" href="/api/export/log" download="elevator_item10_log.csv">
-                    Item 10 CSV
-                  </a>
-                </div>
-              </div>
-            </details>
           </section>
 
           <section class="panel-card">
@@ -600,13 +592,6 @@
               </button>
             </div>
           </section>
-
-          <details class="accordion">
-            <summary class="accordion-summary">Live Event Log</summary>
-            <div class="accordion-body">
-              <ul id="event-ticker" class="event-ticker"></ul>
-            </div>
-          </details>
         </div>
       </div>
     </aside>
