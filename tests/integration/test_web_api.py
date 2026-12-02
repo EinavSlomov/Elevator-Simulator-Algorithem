@@ -172,12 +172,16 @@ def test_static_frontend_and_vendored_three_assets_served() -> None:
             "/js/kiosk.js",
             "/js/scoreboard.js",
             "/js/main.js",
+            "/js/scene3d.js",
             "/vendor/three.module.min.js",
             "/vendor/OrbitControls.js",
         ):
             resp = client.get(asset_path)
             assert resp.status_code == 200, f"Expected 200 for {asset_path}"
             assert len(resp.content) > 0
+
+        scene_resp = client.get("/js/scene3d.js")
+        assert "createElevatorScene3D" in scene_resp.text
 
         orbit_resp = client.get("/vendor/OrbitControls.js")
         assert "from 'three';" in orbit_resp.text
