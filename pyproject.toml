@@ -9,6 +9,7 @@ description = "Smart Elevator Destination Dispatch Simulator (Ex3)"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.7,<3.0",
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
@@ -16,6 +17,9 @@ web = [
     "fastapi>=0.111",
     "uvicorn[standard]>=0.30",
     "python-multipart>=0.0.9",
+]
+hardware = [
+    "bleak>=0.22",
 ]
 dev = [
     "pytest>=8.2",

@@ -28,16 +28,19 @@ FORBIDDEN_CORE_INTERNAL_PREFIXES = (
     "elevator_sim.cli",
     "elevator_sim.allocators",
     "elevator_sim.generator",
+    "elevator_sim.hardware",
 )
 FORBIDDEN_GENERATOR_INTERNAL_PREFIXES = (
     "elevator_sim.web",
     "elevator_sim.cli",
     "elevator_sim.allocators",
+    "elevator_sim.hardware",
 )
 FORBIDDEN_ALLOCATORS_INTERNAL_PREFIXES = (
     "elevator_sim.web",
     "elevator_sim.cli",
     "elevator_sim.generator",
+    "elevator_sim.hardware",
 )
 FORBIDDEN_CLI_INTERNAL_PREFIXES = ("elevator_sim.web",)
 
@@ -368,4 +371,47 @@ def test_web_public_exports_and_hardware_isolation() -> None:
                 top_level = mod_name.split(".")[0]
                 assert top_level not in {"bleak", "serial"}, (
                     f"Web layer must stay free of hardware drivers, found '{mod_name}' in {py_file}"
+                )
+
+
+def test_hardware_public_exports_and_layer_isolation() -> None:
+    import elevator_sim.hardware as hardware
+
+    expected_hw_exports = {
+        "ESP32HardwareConfig",
+        "HardwareDependencyError",
+        "HardwareError",
+        "HardwareProtocolError",
+        "HardwareTransportError",
+        "MAX_WIRE_PAYLOAD_BYTES",
+        "WIRE_SCHEMA_VERSION",
+        "decode_allocation_response",
+        "encode_allocation_bytes",
+        "encode_allocation_dict",
+    }
+    assert expected_hw_exports.issubset(set(hardware.__all__))
+    for name in expected_hw_exports:
+        assert getattr(hardware, name) is not None
+
+    hw_dir = REPO_ROOT / "src" / "elevator_sim" / "hardware"
+    forbidden = {"elevator_sim.web", "elevator_sim.cli", "fastapi", "uvicorn", "starlette", "flask"}
+    for py_file in sorted(hw_dir.rglob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                assert node.level <= 1, (
+                    f"Forbidden upward relative import (level={node.level}) in {py_file}"
+                )
+                names = [node.module]
+            else:
+                continue
+            for mod_name in names:
+                top_level = mod_name.split(".")[0]
+                assert top_level not in forbidden and not mod_name.startswith(
+                    ("elevator_sim.web", "elevator_sim.cli")
+                ), (
+                    f"Hardware layer must stay free of web/CLI imports, "
+                    f"found '{mod_name}' in {py_file}"
                 )
