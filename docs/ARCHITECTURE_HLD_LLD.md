@@ -1,6 +1,10 @@
 # System Architecture, High-Level & Low-Level Design (Ex3 Items 2–4, 6, 8, 10, 11)
 
-This document details the implemented architecture of the **Smart Elevator Destination Dispatch Simulator** across Python simulation core, stress generation, pluggable/hardware allocators, FastAPI WebSocket bridge, interactive Three.js 3D UI, and ESP32 C++17 firmware.
+> **Submitters / Team Members:**
+> - **Einav Shlomov** — GitHub: `EinavSlomov` (`anav12sh@gmail.com`)
+> - **Ohad Ben Nun** — GitHub: `ohad-BN` (`ohadbennun25@gmail.com`)
+
+This document details the implemented architecture of the **Smart Elevator Destination Dispatch Simulator** across Python simulation core, stress generation, pluggable/hardware allocators (`OptimalDDAllocator`), FastAPI WebSocket bridge, interactive Three.js 3D UI, and ESP32 C++17 firmware.
 
 ---
 
@@ -55,7 +59,8 @@ flowchart TB
     end
 
     subgraph Alloc["Allocator Subsystem (src/elevator_sim/allocators)"]
-        Base["base.py (Allocator ABC + Normalizer)"]
+        Base["base.py (Allocator ABC + Idle Parking Hook)"]
+        Opt["optimal_dd.py (OptimalDDAllocator)"]
         Smart["smart_dd.py (SmartDestinationDispatchAllocator)"]
         Ref["baselines.py (FCFS / Nearest / SCANLook)"]
         Loader["loader.py (AlgorithmLoader + ProtectedAllocator)"]
@@ -78,7 +83,7 @@ flowchart TB
 
     subgraph FW["ESP32 Firmware (firmware/esp32_allocator)"]
         MainCpp["main.cpp (WiFi HTTP + BLE NUS)"]
-        LogicCpp["allocator_logic.cpp (Static SmartDD Port)"]
+        LogicCpp["allocator_logic.cpp (Zero-Heap OptimalDD Port)"]
     end
 
     UI -->|REST + WebSocket| App

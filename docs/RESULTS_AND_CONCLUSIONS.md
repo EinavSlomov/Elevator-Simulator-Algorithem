@@ -1,9 +1,14 @@
 # Benchmark Results, Analysis & Assignment Conclusions (Ex3 Item 12)
 
-**Date:** 2026-12-02  
-**Reproducibility Script:** [scripts/generate_m7_benchmarks.py](../scripts/generate_m7_benchmarks.py) (`50.37 s` full runtime)  
+> **Submitters / Team Members:**
+> - **Einav Shlomov** — GitHub: `EinavSlomov` (`anav12sh@gmail.com`)
+> - **Ohad Ben Nun** — GitHub: `ohad-BN` (`ohadbennun25@gmail.com`)
+
+**Date:** 2026-12-03  
+**Reproducibility Scripts:** [scripts/generate_deliverables.py](../scripts/generate_deliverables.py) (official 3-tier CSV/JSON/PNG deliverables) & [scripts/generate_m7_benchmarks.py](../scripts/generate_m7_benchmarks.py)  
+**Official Deliverables Directory:** [reports/results/README.md](../reports/results/README.md)  
 **Machine-Readable Archive:** [m7_benchmark_summary.json](results/m7_benchmark_summary.json)  
-**Tuning Archive (M5):** [M5_TUNING_REPORT.md](M5_TUNING_REPORT.md) (`576` core runs + `42` spot checks)
+**Tuning Archive (M5 & OptimalDD):** [M5_TUNING_REPORT.md](M5_TUNING_REPORT.md) & [scripts/tune_optimal_dd.py](../scripts/tune_optimal_dd.py)
 
 ---
 
@@ -82,7 +87,27 @@ Across every tested fleet scale (**2, 4, 6, and 8 elevators**) and all **5 NHPP 
 | **6** | Detailed simulation JSON parameters | **M0** | [config.py](../src/elevator_sim/core/config.py) (`SimulationConfig`), `configs/*.json` presets |
 | **7** | Time-based requests + scalable generator | **M2** | [request_generator.py](../src/elevator_sim/generator/request_generator.py) (5 NHPP profiles), [io.py](../src/elevator_sim/generator/io.py) |
 | **8** | Complete building simulation + 3D GUI | **M1, M3, M4** | [engine.py](../src/elevator_sim/core/engine.py), [web/](../src/elevator_sim/web/app.py), [frontend/](../frontend/index.html) |
-| **9** | Define & execute testing strategy | **M5, M7** | **288 passing** `pytest` unit/integration/HIL/reconciliation tests, [M5_REVIEW.md](M5_REVIEW.md) |
+| **9** | Define & execute testing strategy | **M5, M7** | **303 passing** `pytest` unit/integration/HIL/reconciliation tests, [M5_REVIEW.md](M5_REVIEW.md) |
 | **10** | Item 10 unified call + stop CSV log | **M1, M5** | [recorder.py](../src/elevator_sim/core/recorder.py), [test_item10_reconciliation.py](../tests/integration/test_item10_reconciliation.py) |
 | **11** | ESP32 allocation via WiFi / BLE | **M6** | [src/elevator_sim/hardware/](../src/elevator_sim/hardware/__init__.py), [firmware/esp32_allocator/](../firmware/esp32_allocator/README.md), [M6_HARDWARE_RUNBOOK.md](M6_HARDWARE_RUNBOOK.md) |
-| **12** | Conclude assignment & results write-up | **M7** | [RESULTS_AND_CONCLUSIONS.md](RESULTS_AND_CONCLUSIONS.md), SVG figures (`docs/figures/*.svg`), [M7_REVIEW.md](M7_REVIEW.md) |
+| **12** | Conclude assignment & results write-up | **M7** | [RESULTS_AND_CONCLUSIONS.md](RESULTS_AND_CONCLUSIONS.md), [reports/results/](../reports/results/README.md) (CSV/JSON/220-DPI PNGs), [M7_REVIEW.md](M7_REVIEW.md) |
+
+---
+
+## 6. Final `OptimalDD` Upgrade & Official 3-Tier Deliverables (`reports/results/`)
+
+Following the M7 baseline, we implemented **`OptimalDDAllocator`** ([optimal_dd.py](../src/elevator_sim/allocators/optimal_dd.py)) and ported its compact $O(E \cdot S)$ zero-heap counterpart to [allocator_logic.cpp](../firmware/esp32_allocator/src/allocator_logic.cpp):
+
+- **Multi-Criteria Marginal Cost + Damped Pax Scaling:** `pax_weight_scale=0.25` breaks ties in favor of larger groups without starving 1-person calls.
+- **Utilization-Adaptive Grouping & `alpha`:** Grouping bonus scales `2.5s -> 3.5s` while `alpha` tapers `0.65 -> 0.50` as fleet average stop-queue depth $\bar{q}$ increases.
+- **`DOORS_CLOSING` Departure Guard:** `4.5s` penalty when assigning a same-floor call to a car in `DOORS_CLOSING` with onboard riders or prior reopens.
+- **Load-Scaled Anti-Starvation & Idle Parking:** Aging grace scales as `grace_eff = 18.0 + 2.0 * min(5.0, avg_stops)`; preemptible idle parking stages cars at lobby `F0` (Up-Peak) or upper floors (Down-Peak).
+
+### Official 3-Tier Multi-Fleet Summary (`2E / 4E / 6E × 5 Profiles`, `HEAVY`, `120s`, `seed=42`)
+| Tier | Mean Total Time | Mean P95 Wait | Total Overflows |
+| :--- | ---: | ---: | ---: |
+| **Dumb (`Nearest`)** | 65.80s | 93.23s | 9 |
+| **Intermediate (`SCANLook`)** | 54.17s | 61.20s | 6 |
+| **Smart (`OptimalDD`)** | **51.16s** | **55.90s** | **2** |
+
+Full 5-profile CSV/JSON tables, 220-DPI PNG charts (`reports/results/charts/`), and reproducible `sample_runs/` bundles are archived in [reports/results/README.md](../reports/results/README.md).

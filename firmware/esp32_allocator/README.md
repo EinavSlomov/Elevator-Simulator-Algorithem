@@ -1,6 +1,11 @@
 # ESP32 Destination Dispatch HIL Firmware
 
-PlatformIO C++17 firmware for running the Smart Elevator Destination Dispatch scoring heuristic natively on an `esp32dev` module over **WiFi HTTP** and/or **BLE Nordic UART Service (NUS)**.
+PlatformIO C++17 firmware for running the **zero-heap $O(E \cdot S)$ `OptimalDD` Destination Dispatch** scoring heuristic natively on an `esp32dev` module over **WiFi HTTP** and/or **BLE Nordic UART Service (NUS)**.
+
+## Algorithmic Parity with Python `OptimalDDAllocator`
+- **Zero Dynamic Heap Allocation:** Fixed stack-allocated arrays (`kMaxElevators=16`, `kMaxStops=16`) execute in `< 1 ms` inside the `250 ms` HIL budget.
+- **Compact Wire Fields (`wire.py`):** Consumes `vel` (velocity for braking-commit reachability), `max_w` (oldest waiting call age for load-scaled anti-starvation `grace_eff = 18.0 + 2.0 * min(5.0, avg_stops)`), and `st` (`DOORS_CLOSING` `4.5s` departure guard), with `0.0f` / `false` backward-compatible defaults.
+- **Utilization-Adaptive Scoring:** Mirrors Python `OptimalDD`'s `alpha` tapering (`0.65 -> 0.50`), grouping bonus scaling (`2.5s -> 3.5s`), damped `pax_weight_scale=0.25`, and soft quadratic capacity curve.
 
 ## Environments (`platformio.ini`)
 
@@ -15,6 +20,9 @@ PlatformIO C++17 firmware for running the Smart Elevator Destination Dispatch sc
 cd firmware/esp32_allocator
 pio run -e esp32_dual -t upload
 pio device monitor -b 115200
+
+# Run host C++17 unit tests (including max_w aging, vel braking & DOORS_CLOSING guard)
+pio test -e native
 ```
 
 - Pass `-DWIFI_STA_SSID=\"YourSSID\" -DWIFI_STA_PASS=\"YourPass\"` in `platformio.ini` to join an existing router; otherwise the ESP32 starts a SoftAP named `ElevatorESP32-Setup` (password `elevator123`) at `192.168.4.1`.
