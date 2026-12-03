@@ -68,7 +68,7 @@ See [reports/results/README.md](reports/results/README.md) for full CSV/JSON tab
 │   ├── web/                  # FastAPI REST/WebSocket bridge, comparison bundle ZIP export & SimulationSession
 │   ├── charts.py             # Shared high-DPI matplotlib comparison chart renderer
 │   └── cli.py                # Headless benchmark CLI (elevator-sim)
-└── tests/                    # Unit, integration, Item 10 CSV reconciliation & HIL test suites (303 tests)
+└── tests/                    # Unit, integration, Item 10 CSV reconciliation & HIL test suites (326 tests, 96% coverage)
 ```
 
 ## Quickstart & Installation
@@ -137,13 +137,13 @@ Load via CLI (`--allocator my_plugin.py`) or upload directly in the 3D Web UI; `
 ## Reproducible Research & Verification
 
 ```powershell
-# Full unit, integration, Item 10 reconciliation, multi-fleet & HIL test suite (303 tests)
-.\.venv\Scripts\pytest.exe -q
+# Full unit, integration, Item 10 reconciliation, multi-fleet & HIL test suite (326 tests, 96% coverage)
+.\.venv\Scripts\pytest.exe --cov=src/elevator_sim --cov-report=term-missing -q
 
 # Linting & static checks
 .\.venv\Scripts\ruff.exe check src/ tests/ scripts/
 
-# ESP32 native C++17 unit tests (PlatformIO)
+# ESP32 native C++17 unit tests (PlatformIO, 15 tests)
 pio test -d firmware/esp32_allocator -e native
 
 # Regenerate official 3-tier CSV/JSON tables, 220-DPI PNG charts & sample_runs bundles

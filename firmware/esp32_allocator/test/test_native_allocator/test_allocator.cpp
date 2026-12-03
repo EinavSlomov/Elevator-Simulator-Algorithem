@@ -151,6 +151,175 @@ void test_doors_closing_guard_prefers_open_idle_car() {
   assert(select_best_elevator(req, bldg) == 1);
 }
 
+void test_zero_elevators_returns_zero() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 0;
+  CompactRequest req;
+  req.id = 7;
+  req.src = 0;
+  req.target = 5;
+  assert(select_best_elevator(req, bldg) == 0);
+}
+
+void test_single_elevator_always_selected() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 1;
+  bldg.elevators[0].id = 0;
+  bldg.elevators[0].floor_pos = 14.0f;
+  CompactRequest req;
+  req.id = 8;
+  req.src = 0;
+  req.target = 10;
+  assert(select_best_elevator(req, bldg) == 0);
+}
+
+void test_tie_breaking_prefers_lower_id() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 3;
+  for (int i = 0; i < 3; ++i) {
+    bldg.elevators[i].id = i;
+    bldg.elevators[i].floor_pos = 5.0f;
+  }
+  CompactRequest req;
+  req.id = 9;
+  req.src = 5;
+  req.target = 12;
+  assert(select_best_elevator(req, bldg) == 0);
+}
+
+void test_negative_basement_floors_and_sector_affinity() {
+  CompactBuilding bldg;
+  bldg.min_floor = -2;
+  bldg.max_floor = 12;
+  bldg.elevator_count = 3;
+  for (int i = 0; i < 3; ++i) {
+    bldg.elevators[i].id = i;
+    bldg.elevators[i].floor_pos = -2.0f;
+  }
+  // Request from min_floor (-2) to top floor (12) maps to sector 2 (elevator 2).
+  CompactRequest req;
+  req.id = 10;
+  req.src = -2;
+  req.target = 12;
+  assert(select_best_elevator(req, bldg) == 2);
+}
+
+void test_passenger_count_overload_avoids_full_car() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 2;
+
+  bldg.elevators[0].id = 0;
+  bldg.elevators[0].floor_pos = 0.0f;
+  bldg.elevators[0].pax = 10;
+  bldg.elevators[0].cap_pax = 10;
+  bldg.elevators[0].weight_kg = 500.0f;
+  bldg.elevators[0].cap_kg = 1000.0f;
+
+  bldg.elevators[1].id = 1;
+  bldg.elevators[1].floor_pos = 3.0f;
+  bldg.elevators[1].pax = 1;
+  bldg.elevators[1].cap_pax = 10;
+  bldg.elevators[1].weight_kg = 75.0f;
+  bldg.elevators[1].cap_kg = 1000.0f;
+
+  CompactRequest req;
+  req.id = 11;
+  req.src = 0;
+  req.target = 6;
+  req.pax = 1;
+  req.weight_kg = 70.0f;
+  assert(select_best_elevator(req, bldg) == 1);
+}
+
+void test_soft_load_balancing_prefers_less_loaded_car() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 2;
+
+  bldg.elevators[0].id = 0;
+  bldg.elevators[0].floor_pos = 0.0f;
+  bldg.elevators[0].pax = 8;
+  bldg.elevators[0].cap_pax = 10;
+  bldg.elevators[0].weight_kg = 650.0f;
+  bldg.elevators[0].cap_kg = 800.0f;
+
+  bldg.elevators[1].id = 1;
+  bldg.elevators[1].floor_pos = 0.0f;
+  bldg.elevators[1].pax = 1;
+  bldg.elevators[1].cap_pax = 10;
+  bldg.elevators[1].weight_kg = 75.0f;
+  bldg.elevators[1].cap_kg = 800.0f;
+
+  CompactRequest req;
+  req.id = 12;
+  req.src = 0;
+  req.target = 8;
+  req.pax = 1;
+  req.weight_kg = 75.0f;
+  assert(select_best_elevator(req, bldg) == 1);
+}
+
+void test_downward_sweep_prefers_on_way_car() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 2;
+
+  bldg.elevators[0].id = 0;
+  bldg.elevators[0].floor_pos = 10.0f;
+  bldg.elevators[0].dir = -1;
+  bldg.elevators[0].velocity_mps = -1.0f;
+  bldg.elevators[0].pax = 1;
+  bldg.elevators[0].stop_count = 1;
+  bldg.elevators[0].stops[0] = 2;
+
+  bldg.elevators[1].id = 1;
+  bldg.elevators[1].floor_pos = 3.0f;
+  bldg.elevators[1].dir = 1;
+  bldg.elevators[1].velocity_mps = 2.0f;
+  bldg.elevators[1].pax = 2;
+  bldg.elevators[1].stop_count = 1;
+  bldg.elevators[1].stops[0] = 12;
+
+  CompactRequest req;
+  req.id = 13;
+  req.src = 7;
+  req.target = 2;
+  assert(select_best_elevator(req, bldg) == 0);
+}
+
+void test_stop_count_clamped_at_max_stops() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 2;
+
+  bldg.elevators[0].id = 0;
+  bldg.elevators[0].floor_pos = 0.0f;
+  bldg.elevators[0].dir = 1;
+  bldg.elevators[0].stop_count = static_cast<int8_t>(elevator_hil::kMaxStops + 4);
+  for (int i = 0; i < elevator_hil::kMaxStops; ++i) {
+    bldg.elevators[0].stops[i] = i + 1;
+  }
+
+  bldg.elevators[1].id = 1;
+  bldg.elevators[1].floor_pos = 1.0f;
+
+  CompactRequest req;
+  req.id = 14;
+  req.src = 1;
+  req.target = 5;
+  assert(select_best_elevator(req, bldg) == 1);
+}
+
+void test_out_of_range_best_id_falls_back_to_zero() {
+  CompactBuilding bldg;
+  bldg.elevator_count = 1;
+  bldg.elevators[0].id = 99;
+  bldg.elevators[0].floor_pos = 0.0f;
+
+  CompactRequest req;
+  req.id = 15;
+  req.src = 0;
+  req.target = 4;
+  assert(select_best_elevator(req, bldg) == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -160,6 +329,15 @@ int main() {
   test_max_16_elevators_boundary();
   test_anti_starvation_max_wait_and_braking_vel();
   test_doors_closing_guard_prefers_open_idle_car();
-  std::puts("All ESP32 native allocator logic tests passed.");
+  test_zero_elevators_returns_zero();
+  test_single_elevator_always_selected();
+  test_tie_breaking_prefers_lower_id();
+  test_negative_basement_floors_and_sector_affinity();
+  test_passenger_count_overload_avoids_full_car();
+  test_soft_load_balancing_prefers_less_loaded_car();
+  test_downward_sweep_prefers_on_way_car();
+  test_stop_count_clamped_at_max_stops();
+  test_out_of_range_best_id_falls_back_to_zero();
+  std::puts("All 15 ESP32 native allocator logic tests passed.");
   return 0;
 }

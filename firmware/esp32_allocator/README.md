@@ -12,7 +12,7 @@ PlatformIO C++17 firmware for running the **zero-heap $O(E \cdot S)$ `OptimalDD`
 - `esp32_dual` *(default)*: Runs both WiFi HTTP server (`port 80`: `GET /health`, `POST /allocate`) and BLE NUS server (`ElevatorESP32`) concurrently.
 - `esp32_wifi`: WiFi HTTP only.
 - `esp32_ble`: BLE UART (NUS) only.
-- `native`: Host C++17 unit test suite (`src/allocator_logic.cpp` + `test/test_native_allocator/test_allocator.cpp`).
+- `native`: Host C++17 unit test suite (15 tests: `src/allocator_logic.cpp` + `test/test_native_allocator/test_allocator.cpp`).
 
 ## Quick Build & Flash
 
@@ -21,7 +21,7 @@ cd firmware/esp32_allocator
 pio run -e esp32_dual -t upload
 pio device monitor -b 115200
 
-# Run host C++17 unit tests (including max_w aging, vel braking & DOORS_CLOSING guard)
+# Run 15 host C++17 unit tests (including max_w aging, vel braking, DOORS_CLOSING guard, tie-breaking, and capacity limits)
 pio test -e native
 ```
 
