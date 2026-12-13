@@ -107,7 +107,7 @@ python3 -m venv .venv
 
 ## Interactive 3D Web Simulator (`elevator-sim-web`)
 
-Launch the local FastAPI + Three.js server:
+On Windows, double-click [start_simulator.bat](start_simulator.bat) to start the local server and automatically open the Web UI in your browser, or launch manually:
 ```powershell
 .\.venv\Scripts\elevator-sim-web.exe --host 127.0.0.1 --port 8000
 ```
