@@ -23,3 +23,12 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Large FPV videos & race recordings
+data/sample_videos/*.mp4
+data/sample_videos/*.avi
+outputs/
+
+# PlatformIO build artifacts
+.pio/
+

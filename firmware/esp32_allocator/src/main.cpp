@@ -181,6 +181,7 @@ void setup_wifi_http() {
 
   g_http_server.on("/health", HTTP_GET, []() {
     String body = process_json_command("{\"cmd\":\"ping\"}", 14);
+    g_http_server.sendHeader("Connection", "close");
     g_http_server.send(200, "application/json", body);
   });
 
@@ -188,6 +189,7 @@ void setup_wifi_http() {
     String body = g_http_server.arg("plain");
     String reply = process_json_command(body.c_str(), body.length());
     const int status = reply.indexOf("\"error\"") >= 0 ? 400 : 200;
+    g_http_server.sendHeader("Connection", "close");
     g_http_server.send(status, "application/json", reply);
   });
 
