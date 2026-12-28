@@ -103,6 +103,8 @@ On 28 December 2026 the default building (111 calls, 4 elevators) was run on our
 | Round-trip time over WiFi | 27 ms on average, 41 ms at most |
 | Mean total time per passenger | 70.53 s, all passengers served |
 
+![Our ESP32-C6 connected to the laptop running the simulator](figures/esp32_board_photo.jpg)
+
 The first lines printed by the board:
 
 ```text

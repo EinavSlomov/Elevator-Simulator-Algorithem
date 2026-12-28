@@ -5,7 +5,21 @@
 1. **Knowing the destination in advance is worth a lot.** SmartDD and OptimalDD cut the mean trip time to about 55 s, against 64 s for SCANLook, 74 s for Nearest and 76 s for FCFS.
 2. **SmartDD and OptimalDD are tied.** The extra logic in OptimalDD helps in some situations and costs in others; on average the difference is not statistically significant.
 3. **The advantage grows with load.** With 8 elevators under extreme traffic, SmartDD is 36% faster than SCANLook.
-4. **Allocation can run on an ESP32**, with an automatic fallback to the computer when the board does not answer.
+4. **Allocation runs on a physical ESP32**, with an automatic fallback to the computer when the board does not answer.
+
+### Success rates
+
+| Finding | Result | Evidence |
+|:---|---:|:---|
+| Passengers served in the main experiment, all algorithms | 100% | [Raw results](../reports/results/all_algorithms_multiseed.csv) |
+| SmartDD faster than SCANLook | 142 / 150 scenarios (95%) | Same file |
+| OptimalDD faster than SCANLook | 141 / 150 scenarios (94%) | Same file |
+| Each of the two faster than Nearest | 149 / 150 scenarios (99%) | Same file |
+| Each of the two faster than FCFS | 150 / 150 scenarios (100%) | Same file |
+| Decisions made by the ESP32 board without fallback | 111 / 111 (100%) | [Recorded run](ESP32_HARDWARE.md#recorded-run-on-a-physical-board) |
+| Automated tests passing | 386 / 386, 100% of Python lines run | [Testing](../README.md#testing) |
+
+Not every run succeeded fully: in the overload experiment (section 3), Nearest and the ESP32 version left some passengers unserved with 6 elevators.
 
 How the algorithms work, and when to use each, is explained in [ALGORITHMS.md](ALGORITHMS.md).
 
