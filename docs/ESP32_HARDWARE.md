@@ -78,7 +78,20 @@ The strictest check is a run without fallback. The PC algorithm is not allowed t
 
 The `hardware_telemetry` section of the saved file lists the number of answers from the board (`hardware_hits`), the round-trip times and the last computation time reported by the board.
 
-The ESP32 figures published in `reports/results/` come from the emulator, not from a physical board.
+### Recorded run on a physical board
+
+On 28 December 2026 the default building (111 calls, 4 elevators) was run on the board over WiFi, with the fallback disabled. The full record is in [esp32_board_run.json](../reports/results/esp32_board_run.json).
+
+| Measure | Result |
+|---|---|
+| Decisions answered by the board | 111 of 111, with no timeouts or errors |
+| `alloc_count` on the board, before and after | 0 → 111 |
+| Same choice as the Python port of the algorithm | 111 of 111 |
+| Computation time on the board | 827 µs on average, 5140 µs at most |
+| Round-trip time over WiFi | 24 ms on average, 46 ms at most |
+| Mean total time per passenger | 70.53 s, all passengers served |
+
+The ESP32 figures in the fleet benchmark (2–8 elevators) come from the emulator.
 
 ## 6. Troubleshooting
 

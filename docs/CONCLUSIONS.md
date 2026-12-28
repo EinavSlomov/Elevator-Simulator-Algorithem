@@ -45,7 +45,7 @@ Where the time goes, for the 4-elevator building:
 ## 4. ESP32
 
 - The board receives the building state as compact JSON (up to 4 KB) over WiFi or Bluetooth and returns the chosen elevator.
-- **The ESP32 results above are emulated.** They come from a Python port of the firmware's scoring code ([esp32_emulator.py](../scripts/esp32_emulator.py)) behind a local HTTP server. The port was checked against the compiled C++ code and chose the same elevator in all 2,056 decisions tested. The results describe the quality of the decisions; they are not a measurement of a physical board's response time.
+- **The ESP32 results above are emulated.** They come from a Python port of the firmware's scoring code ([esp32_emulator.py](../scripts/esp32_emulator.py)) behind a local HTTP server. The port was checked against the compiled C++ code and chose the same elevator in all 2,056 decisions tested. The results describe the quality of the decisions; they are not a measurement of a physical board's response time. A separate run on a physical board is described in [ESP32_HARDWARE.md](ESP32_HARDWARE.md#recorded-run-on-a-physical-board): the board made all 111 decisions, each identical to the port's.
 - The compact version is weaker than the full algorithm: 3–5% slower than OptimalDD in the 2- and 4-elevator runs above, up to 22% slower in a 4-elevator lunch-traffic run ([chart](figures/profile_comparison_4e.svg)), and 30–39% slower under extreme load. It estimates travel time with a formula rather than simulating every stop.
 - If the board disconnects in the middle of a run, the simulator falls back to SmartDD and all passengers are still served. This is covered by automated tests.
 
