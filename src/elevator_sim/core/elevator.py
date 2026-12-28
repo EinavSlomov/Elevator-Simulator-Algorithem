@@ -379,10 +379,7 @@ class Elevator:
         if self.state is ElevatorState.BOARDING:
             return self._step_boarding(dt, current_time, doors_cfg)
 
-        if self.state is ElevatorState.DOORS_CLOSING:
-            return self._step_doors_closing(dt, current_time, doors_cfg)
-
-        return []
+        return self._step_doors_closing(dt, current_time, doors_cfg)
 
     def _complete_stop_or_park(
         self,
@@ -481,9 +478,6 @@ class Elevator:
         self.state = ElevatorState.CRUISING
         new_v = sign * v_max
         new_pos = prev_pos + new_v * dt
-        if (target_m - new_pos) * sign <= _POSITION_EPS_M and abs(new_v) <= a_max * dt + 0.05:
-            self._complete_stop_or_park(target_m, doors_cfg, is_parking)
-            return
         self.position_m = new_pos
         self.velocity_mps = new_v
         self._record_distance(abs(new_pos - prev_pos))

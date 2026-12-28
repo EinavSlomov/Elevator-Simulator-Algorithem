@@ -61,7 +61,26 @@ Add `--no-esp32-fallback` only when testing strict fail-fast hardware errors (`A
 4. Confirm the status pill turns **Connected** and `ESP32HardwareAllocator (esp32) [hw]` becomes active.
 5. Submit live **Destination Dispatch Kiosk** calls or click **Play** / **Run Benchmark & Save** to inspect live RTT (`ms`), `Hits`, and `Fallbacks` alongside software baselines.
 
-## 5. Troubleshooting
+## 5. Checking That the Board Makes the Decisions
+
+| Check | What to look for |
+|---|---|
+| Serial monitor (`pio device monitor -b 115200`) | One line per decision, printed by the board: `[ESP32] req=.. (a->b) -> Ek in N us` |
+| `http://192.168.4.1/health` | `algo` is `esp32_optimal_dd`, and `alloc_count` rises after every run |
+| Onboard LED (`GPIO 2`) | Pulses on every decision (boards with an LED on that pin) |
+| Unplug the board during a run | The Web UI pill changes from **Connected** to **Fallback Mode** |
+
+The strictest check is a run without fallback. The PC algorithm is not allowed to step in, so the run stops with an error if the board does not answer:
+
+```powershell
+.\.venv\Scripts\elevator-sim.exe --config configs/default_building.json --allocator esp32 --no-esp32-fallback --out-json outputs/esp32_run.json
+```
+
+The `hardware_telemetry` section of the saved file lists the number of answers from the board (`hardware_hits`), the round-trip times and the last computation time reported by the board.
+
+The ESP32 figures published in `reports/results/` come from the emulator, not from a physical board.
+
+## 6. Troubleshooting
 
 | Symptom | Likely Cause | Fix |
 |---|---|---|

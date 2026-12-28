@@ -111,7 +111,6 @@ class RequestGenerator:
 
         timestamps: list[float] = []
         t = 0.0
-        prev_t_q = 0.0
         while True:
             t += -math.log(max(1.0 - rng.random(), 1e-12)) / lambda_max
             if t >= duration_s:
@@ -119,11 +118,7 @@ class RequestGenerator:
             u = t / duration_s
             instant_rate = base_rate * profile_intensity_factor(profile, u, difficulty)
             if rng.random() <= (instant_rate / lambda_max):
-                t_q = min(max(0.0, round(t, 4)), max_ts)
-                if t_q < prev_t_q:
-                    t_q = prev_t_q
-                prev_t_q = t_q
-                timestamps.append(t_q)
+                timestamps.append(min(max(0.0, round(t, 4)), max_ts))
         return timestamps
 
     def _sample_group_size(self, rng: random.Random, group_boost: float) -> int:

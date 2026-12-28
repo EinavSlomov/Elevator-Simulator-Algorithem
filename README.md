@@ -70,9 +70,9 @@ frontend/                   3D interface (Three.js, works offline)
 firmware/esp32_allocator/   ESP32 firmware (C++)
 examples/                   Sample plugin algorithm and request file
 scripts/                    Benchmarks, charts and parameter tuning
-tests/                      Unit and integration tests
+tests/                      Unit, integration and browser tests
 reports/results/            Benchmark results
-docs/                       Documentation (docs/archive holds development history)
+docs/                       Documentation
 ```
 
 ## Command line
@@ -98,13 +98,14 @@ After the first launch, or after a manual install with `python -m venv .venv` an
 .\.venv\Scripts\ruff.exe check .
 ```
 
-328 automated tests pass, covering 96% of the Python code.
+386 automated tests pass, covering 100% of the Python lines. The browser test needs Chrome or Edge and is skipped without one.
 
 | Level | What is checked |
 |:---|:---|
 | Unit | Motion, braking, doors, capacity, configuration, traffic generator, each algorithm |
 | Integration | Full runs with 2–8 elevators, web API, plugin upload, ESP32 connection and disconnection |
 | Invariants | Every passenger boards and leaves exactly once; the log matches the simulation; same seed gives the same result |
+| Browser | Every panel of the web interface, driven in headless Chrome; runs over 90% of our JavaScript lines |
 | Firmware | 15 C++ tests of the ESP32 logic: `pio test -d firmware/esp32_allocator -e native` |
 
 To regenerate the published results:

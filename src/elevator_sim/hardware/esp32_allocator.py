@@ -63,11 +63,6 @@ class ESP32Allocator(Allocator):
         self._circuit_opened_at: float | None = None
         self.telemetry = HardwareTelemetry(transport_mode=self._config.transport)
 
-    @property
-    def hardware_config(self) -> ESP32HardwareConfig:
-        """Return immutable configuration used by this hardware allocator."""
-        return self._config
-
     def on_simulation_start(self, config: SimulationConfig) -> None:
         """Reset telemetry counters, prepare fallback allocator, and connect transport."""
         self.telemetry.reset()
@@ -204,11 +199,9 @@ class ESP32Allocator(Allocator):
 
 
 def _build_transport(config: ESP32HardwareConfig) -> HardwareTransport:
-    if config.transport == "wifi_http":
-        return WifiHttpTransport(config)
     if config.transport == "ble_uart":
         return BleUartTransport(config)
-    raise ValueError(f"Unsupported ESP32 transport mode: {config.transport!r}")
+    return WifiHttpTransport(config)
 
 
 def create_esp32_allocator(

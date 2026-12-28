@@ -87,7 +87,7 @@ Mean total time in seconds, 10 seeds per cell. Bold marks the lowest value.
 
 ## Choosing the parameters
 
-We searched the settings with parameter sweeps: 45 SmartDD configurations on 2, 4, 6 and 8 elevators ([tune_smart_dd.py](../scripts/tune_smart_dd.py)) and a separate grid for OptimalDD ([tune_optimal_dd.py](../scripts/tune_optimal_dd.py)). For SmartDD, `alpha=1.0` with a 3 s grouping bonus was about 4% faster in large, saturated buildings but slower with 2 elevators, so we kept the balanced values shown above. Details are in the [archived tuning report](archive/M5_TUNING_REPORT.md).
+We searched the settings with parameter sweeps: 45 SmartDD configurations on 2, 4, 6 and 8 elevators ([tune_smart_dd.py](../scripts/tune_smart_dd.py)) and a separate grid for OptimalDD ([tune_optimal_dd.py](../scripts/tune_optimal_dd.py)). For SmartDD, `alpha=1.0` with a 3 s grouping bonus was about 4% faster in large, saturated buildings but slower with 2 elevators, so we kept the balanced values shown above.
 
 ## The ESP32 version
 

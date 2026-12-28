@@ -217,18 +217,6 @@ class OptimalDDAllocator(SmartDestinationDispatchAllocator):
     def _pax_weight(self, pax: int) -> float:
         return 1.0 + self.pax_weight_scale * float(max(0, pax - 1))
 
-    @staticmethod
-    def _has_directional_pair(queue: Sequence[int], req: CallRequestSnapshot) -> bool:
-        for i in range(len(queue) - 1):
-            if queue[i] != req.src:
-                continue
-            step_dir = Direction.UP if queue[i + 1] > queue[i] else Direction.DOWN
-            if step_dir != req.direction:
-                continue
-            if req.target in queue[i + 1 :]:
-                return True
-        return False
-
     def _build_early_turnaround_queue(
         self,
         elev: ElevatorSnapshot,
@@ -259,17 +247,9 @@ class OptimalDDAllocator(SmartDestinationDispatchAllocator):
         ):
             return None
 
-        alt_queue = _compress_consecutive(
+        return _compress_consecutive(
             [request.src, request.target, existing_req.src, existing_req.target]
         )
-        if len(alt_queue) > 4:
-            return None
-        if not (
-            self._has_directional_pair(alt_queue, request)
-            and self._has_directional_pair(alt_queue, existing_req)
-        ):
-            return None
-        return alt_queue
 
     def _score_candidate_queue(
         self,

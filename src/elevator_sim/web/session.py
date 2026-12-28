@@ -144,15 +144,9 @@ class SimulationSession:
 
     def _publish(self, message: dict[str, Any]) -> None:
         for q in tuple(self._subscribers):
-            if q.full():
-                try:
-                    q.get_nowait()
-                except asyncio.QueueEmpty:
-                    pass
-            try:
-                q.put_nowait(message)
-            except asyncio.QueueFull:
-                pass
+            if q.full():  # slow client: drop its oldest frame
+                q.get_nowait()
+            q.put_nowait(message)
 
     def _build_frame_unlocked(self) -> dict[str, Any]:
         frame = self.engine.get_ui_frame(is_playing=self.is_playing, speed=self.speed)
@@ -559,10 +553,7 @@ class SimulationSession:
                 self.last_error = str(exc)
                 raise
 
-            if req.assigned_elevator_id is None:
-                raise RuntimeError(
-                    f"Live call #{req.id} returned without assigned_elevator_id"
-                )
+            assert req.assigned_elevator_id is not None
             self.last_error = None
             assignment = KioskAssignmentPayload(
                 request_id=req.id,

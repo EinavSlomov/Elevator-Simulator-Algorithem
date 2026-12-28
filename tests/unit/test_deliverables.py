@@ -120,7 +120,6 @@ def test_markdown_deliverables_have_valid_local_links_and_no_stale_planned_marke
         REPO_ROOT / "docs" / "CONCLUSIONS.md",
         REPO_ROOT / "docs" / "DEMO_RUNBOOK.md",
         REPO_ROOT / "docs" / "ESP32_HARDWARE.md",
-        REPO_ROOT / "docs" / "archive" / "README.md",
         REPO_ROOT / "reports" / "results" / "README.md",
         REPO_ROOT / "firmware" / "esp32_allocator" / "README.md",
     ]
