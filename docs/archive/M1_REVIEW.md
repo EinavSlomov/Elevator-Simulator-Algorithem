@@ -1,9 +1,9 @@
 # Milestone M1 Code Review & Remediation Checklist (`10% → 28%`)
 
 **Reviewed Range:** `b61ea67..48acef6` (M1 Phases 1–5)  
-**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](./superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
-**Plan Reference:** [M1-physics-engine.md](./superpowers/plans/M1-physics-engine.md)  
-**Roadmap Reference:** [MASTER_ROADMAP.md](./MASTER_ROADMAP.md)  
+**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
+**Plan Reference:** [M1-physics-engine.md](superpowers/plans/M1-physics-engine.md)  
+**Roadmap Reference:** [MASTER_ROADMAP.md](MASTER_ROADMAP.md)  
 **Baseline Verification:** `74 passed` (`pytest`), `All checks passed!` (`ruff check src tests`), clean working tree on `main`  
 **Verdict:** **Ready for M2 after a focused M1.1 hardening pass** (`3 Critical`, `3 Important`, `4 Minor`, `2 Test-Hardening Recommendations`)
 
@@ -13,9 +13,9 @@
 
 ## 1. Strengths (What M1 Did Well)
 
-1. **Rock-Solid Continuous Kinematics:** Lookahead deceleration (`dist_after_accel <= d_stop_after_accel`) plus sub-tick alignment in [src/elevator_sim/core/elevator.py](../src/elevator_sim/core/elevator.py) (`lines 82–104, 312–393`) passed parameter-grid stress tests across `dt_s` in `[0.01, 0.20]`, `floor_height_m` in `[0.5, 10.0]`, speeds up to `10.0 m/s`, accelerations in `[0.1, 15.0 m/s²]`, and negative basements `-2..20` with **zero overshoots, zero creeping hangs, and exact `total_distance_m`**.
-2. **Clean Dependency Inversion:** Placing `AllocationDecision`, `AllocatorProtocol`, and `InvalidStopQueueOverrideWarning` in [src/elevator_sim/core/interfaces.py](../src/elevator_sim/core/interfaces.py) keeps `core/` 100% pure Python with zero upward or web/hardware imports, verified by the recursive AST boundary test.
-3. **20 Hz Snapshot Efficiency & Reset Isolation:** [src/elevator_sim/core/building.py](../src/elevator_sim/core/building.py) caches the frozen `config_summary` proxy once in `__init__` (zero per-tick SHA-256 overhead), and [src/elevator_sim/core/engine.py](../src/elevator_sim/core/engine.py) clones fresh `CallRequest` instances from immutable `_RequestSpec`s on `reset()`.
+1. **Rock-Solid Continuous Kinematics:** Lookahead deceleration (`dist_after_accel <= d_stop_after_accel`) plus sub-tick alignment in [src/elevator_sim/core/elevator.py](../../src/elevator_sim/core/elevator.py) (`lines 82–104, 312–393`) passed parameter-grid stress tests across `dt_s` in `[0.01, 0.20]`, `floor_height_m` in `[0.5, 10.0]`, speeds up to `10.0 m/s`, accelerations in `[0.1, 15.0 m/s²]`, and negative basements `-2..20` with **zero overshoots, zero creeping hangs, and exact `total_distance_m`**.
+2. **Clean Dependency Inversion:** Placing `AllocationDecision`, `AllocatorProtocol`, and `InvalidStopQueueOverrideWarning` in [src/elevator_sim/core/interfaces.py](../../src/elevator_sim/core/interfaces.py) keeps `core/` 100% pure Python with zero upward or web/hardware imports, verified by the recursive AST boundary test.
+3. **20 Hz Snapshot Efficiency & Reset Isolation:** [src/elevator_sim/core/building.py](../../src/elevator_sim/core/building.py) caches the frozen `config_summary` proxy once in `__init__` (zero per-tick SHA-256 overhead), and [src/elevator_sim/core/engine.py](../../src/elevator_sim/core/engine.py) clones fresh `CallRequest` instances from immutable `_RequestSpec`s on `reset()`.
 4. **Proportional Dynamic Door Mechanics:** Passenger-scaled dwell, live boarding dwell extension, crowd-scaled door closing, proportional re-opening from `door_open_ratio`, and `max_door_reopens` starvation protection match Spec Section 6.3 cleanly.
 
 ---

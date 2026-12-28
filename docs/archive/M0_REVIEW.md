@@ -3,8 +3,8 @@
 > **Status:** All M0.1 hardening items (`I1–I4` and `M1–M5`) have been implemented and verified via TDD (`pytest` + `ruff`).
 
 **Reviewed Range:** `1635e02..9632703` (M0 Phases 1–4)  
-**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](./superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
-**Roadmap Reference:** [MASTER_ROADMAP.md](./MASTER_ROADMAP.md)  
+**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
+**Roadmap Reference:** [MASTER_ROADMAP.md](MASTER_ROADMAP.md)  
 **Baseline Verification:** `25 passed` (`pytest`), `All checks passed!` (`ruff check src tests`), clean working tree on `main`  
 **Verdict:** **Ready for M1 after a focused M0.1 hardening pass** (`0 Critical`, `4 Important`, `5 Minor`)
 
@@ -12,10 +12,10 @@
 
 ## 1. Strengths (What M0 Did Well)
 
-1. **Exact Spec & Preset Fidelity:** All defaults in [src/elevator_sim/core/config.py](../src/elevator_sim/core/config.py) and presets in [configs/](../configs/) (`default_building.json`, `stress_small_2elev.json`, `stress_heavy_6elev.json`) match Spec Sections 6.1 and 10 verbatim, including negative basement floor math (`min_floor = -2`), `initial_floors` resolution, and explicit UTF-8 I/O on a Unicode Windows workspace path.
-2. **DRY Strict Config Base:** `StrictConfigModel` (`config.py:33-40`) uniformly applies `extra="forbid"`, `frozen=True`, and `allow_inf_nan=False` across all six configuration models, while keeping runtime dependencies minimal (`pydantic>=2.7,<3.0` only; `[web]` cleanly isolated in [pyproject.toml](../pyproject.toml)).
+1. **Exact Spec & Preset Fidelity:** All defaults in [src/elevator_sim/core/config.py](../../src/elevator_sim/core/config.py) and presets in [configs/](../../configs) (`default_building.json`, `stress_small_2elev.json`, `stress_heavy_6elev.json`) match Spec Sections 6.1 and 10 verbatim, including negative basement floor math (`min_floor = -2`), `initial_floors` resolution, and explicit UTF-8 I/O on a Unicode Windows workspace path.
+2. **DRY Strict Config Base:** `StrictConfigModel` (`config.py:33-40`) uniformly applies `extra="forbid"`, `frozen=True`, and `allow_inf_nan=False` across all six configuration models, while keeping runtime dependencies minimal (`pydantic>=2.7,<3.0` only; `[web]` cleanly isolated in [pyproject.toml](../../pyproject.toml)).
 3. **Downstream M3/M6 Readiness:** `CallRequestSnapshot`, `ElevatorSnapshot`, `BuildingSnapshot`, and `SimulationConfig.summary_dict()` expose kinematic, door-timing, capacity, and queue data needed by M3's `SmartDestinationDispatchAllocator` (including standalone `allocate(request, building)` functions) and M6's `ESP32Allocator`. `StrEnum` ensures native JSON compatibility and `slots=True` keeps 20 Hz snapshot allocations lightweight.
-4. **Day-1 Architectural Boundary Guard:** [tests/unit/test_presets_and_boundaries.py](../tests/unit/test_presets_and_boundaries.py) enforces Invariant #1 (headless pure-Python `core/`) via AST inspection.
+4. **Day-1 Architectural Boundary Guard:** [tests/unit/test_presets_and_boundaries.py](../../tests/unit/test_presets_and_boundaries.py) enforces Invariant #1 (headless pure-Python `core/`) via AST inspection.
 
 ---
 

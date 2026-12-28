@@ -24,9 +24,8 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Large FPV videos & race recordings
-data/sample_videos/*.mp4
-data/sample_videos/*.avi
+# Local data and generated output
+data/
 outputs/
 
 # PlatformIO build artifacts

@@ -1,7 +1,7 @@
 # M5 Hyperparameter Sweep & Tuning Report (`SmartDestinationDispatchAllocator`)
 
 **Date:** 2026-12-02  
-**Sweep Script:** [scripts/tune_smart_dd.py](../scripts/tune_smart_dd.py) (`42.93 s` total runtime across 576 core runs [540 SmartDD + 36 baseline] + 42 spot-check runs)  
+**Sweep Script:** [scripts/tune_smart_dd.py](../../scripts/tune_smart_dd.py) (`42.93 s` total runtime across 576 core runs [540 SmartDD + 36 baseline] + 42 spot-check runs)  
 **Default Tested:** `SmartDestinationDispatchAllocator(alpha=0.65, grouping_bonus_s=1.5, overload_penalty_s=120.0)`
 
 ## 1. Experimental Setup
@@ -58,4 +58,4 @@ Under `6E` extreme load (`960 kg` / `12` pax), both `Nearest` (`23` unserved) an
 2. **Trade-off on Smaller Fleets (`2E`) and Down-Peak:** The same aggressive batching (`1.00, 3.0, 60`) regresses `2E` mean Total Time (`59.313 s -> 62.199 s`), `2E` P95 (`104.234 s -> 115.551 s`), `2E` worst `max_wait_s` (`150.991 s -> 158.591 s`), and `4E_evening_down_peak` (`55.030 s -> 56.419 s`, worst wait `152.435 s -> 162.255 s`).
 3. **`overload_penalty_s` (`60` vs `120` vs `200`):** At `60.0 s`, weighted mean $T$ shifts by less than `0.4%` (`106.158 s -> 105.773 s` for `alpha=0.65, bonus=1.5`) while slightly increasing `capacity_overflow_count` (`104 -> 106`). `120.0 s` maintains balanced overflow avoidance (`104`) without distorting tail waits (`200.0 s` pushes worst `max_wait_s` to `406.043 s` under `alpha=0.65, bonus=1.5`).
 
-**Decision:** Keep `alpha=0.65, grouping_bonus_s=1.5, overload_penalty_s=120.0` unchanged as the general-purpose default in [smart_dd.py](../src/elevator_sim/allocators/smart_dd.py) per the M5 gating rule (no alternative tuple strictly improves all four fleet sizes `2E, 4E, 6E, 8E` without `max_wait_s` or `2E` regression). Callers running high-density `4–8` elevator `stress_wave` deployments can explicitly instantiate `SmartDestinationDispatchAllocator(alpha=1.0, grouping_bonus_s=3.0, overload_penalty_s=120.0)` when prioritizing peak multi-car throughput.
+**Decision:** Keep `alpha=0.65, grouping_bonus_s=1.5, overload_penalty_s=120.0` unchanged as the general-purpose default in [smart_dd.py](../../src/elevator_sim/allocators/smart_dd.py) per the M5 gating rule (no alternative tuple strictly improves all four fleet sizes `2E, 4E, 6E, 8E` without `max_wait_s` or `2E` regression). Callers running high-density `4–8` elevator `stress_wave` deployments can explicitly instantiate `SmartDestinationDispatchAllocator(alpha=1.0, grouping_bonus_s=3.0, overload_penalty_s=120.0)` when prioritizing peak multi-car throughput.

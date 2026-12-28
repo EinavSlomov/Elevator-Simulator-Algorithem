@@ -286,8 +286,7 @@ def create_app(
         json_bytes = (
             json.dumps({"schema_version": "1.0", "runs": runs}, indent=2) + "\n"
         ).encode("utf-8")
-        charts_dir = Path.cwd() / "reports" / "results" / "charts"
-        chart_files = render_web_comparison_charts(runs, charts_dir=charts_dir)
+        chart_files = render_web_comparison_charts(runs)
 
         zip_buf = io.BytesIO()
         with zipfile.ZipFile(zip_buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:

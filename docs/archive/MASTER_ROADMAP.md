@@ -2,7 +2,7 @@
 
 **Course:** Introduction to Software Engineering (OOP / OOD) — Ariel University  
 **Assignment:** Ex3: End-to-End Design of a Smart Elevator System (Destination Dispatch)  
-**Detailed Technical Spec:** [2026-11-30-smart-elevator-simulator-design.md](./superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)
+**Detailed Technical Spec:** [2026-11-30-smart-elevator-simulator-design.md](superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)
 
 ---
 

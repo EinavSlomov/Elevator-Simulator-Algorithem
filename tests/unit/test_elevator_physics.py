@@ -240,27 +240,6 @@ def test_elevator_capacity_helpers_and_snapshot() -> None:
     assert snap.current_weight_kg == pytest.approx(220.0)
 
 
-def test_insert_call_default_look_preserves_existing_calls() -> None:
-    from elevator_sim.core.elevator import Elevator
-
-    bldg_cfg = BuildingConfig(min_floor=0, max_floor=10, floor_height_m=3.5, lobby_floor=0)
-    elev_cfg = ElevatorsConfig(max_speed_mps=2.5, acceleration_mps2=1.0)
-    elev = Elevator(0, 1, elev_cfg, bldg_cfg)
-    elev.state = ElevatorState.ACCELERATING
-    elev.direction = Direction.UP
-    elev.velocity_mps = 0.5
-    elev.onboard.append(CallRequest(id=1, call_time=0.0, src=0, target=10, state=CallState.ONBOARD))
-    elev.rebuild_default_look_queue()
-
-    elev.insert_call_default_look(3, 7)
-    assert elev.stop_queue == [3, 7, 10]
-
-    with pytest.raises(ValueError):
-        elev.insert_call_default_look(3, 3)
-    with pytest.raises(ValueError):
-        elev.insert_call_default_look(-1, 5)
-
-
 def test_can_stop_at_floor_preserves_committed_decelerating_stop() -> None:
     from elevator_sim.core.elevator import Elevator
 

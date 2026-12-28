@@ -1,9 +1,9 @@
 # Milestone M3 Code Review & Remediation Checklist (`42% → 58%`)
 
 **Reviewed Range:** `f46d5f9..c889469` (M3 Phases 1–6)  
-**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](./superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
-**Plan Reference:** [M3-allocators-plugins.md](./superpowers/plans/M3-allocators-plugins.md)  
-**Roadmap Reference:** [MASTER_ROADMAP.md](./MASTER_ROADMAP.md)  
+**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
+**Plan Reference:** [M3-allocators-plugins.md](superpowers/plans/M3-allocators-plugins.md)  
+**Roadmap Reference:** [MASTER_ROADMAP.md](MASTER_ROADMAP.md)  
 **Baseline Verification:** `158 passed` (`pytest`), `All checks passed!` (`ruff check src tests`), clean working tree on `main`  
 **Verdict:** **Ready for M4 after a focused M3.1 hardening pass** (`2 Critical`, `3 Important`, `2 Test-Hardening Recommendations`)
 

@@ -349,20 +349,18 @@ def test_elevator_physics_edge_branches() -> None:
     with pytest.raises(ValueError, match="outside"):
         elev.set_parking_target(99)
 
-    # _active_sweep_direction with default_target and standalone calls
+    # _active_sweep_direction with default_target, waiting calls and no obligations
     elev.state = ElevatorState.IDLE
     elev.direction = Direction.IDLE
     assert elev._active_sweep_direction(default_target=6) == Direction.UP
     assert elev._active_sweep_direction(default_target=0) == Direction.DOWN
     elev.assign_call(CallRequest(id=10, call_time=0.0, src=2, target=5))
     assert elev._active_sweep_direction() == Direction.UP
-    elev._standalone_calls = [(4, 1)]
     elev.assigned_waiting.clear()
     assert elev._active_sweep_direction() == Direction.UP
 
     # _step_motion with empty stop_queue and no parking_target resets to IDLE
     elev.stop_queue.clear()
-    elev._standalone_calls.clear()
     elev.state = ElevatorState.CRUISING
     elev.velocity_mps = 1.0
     elev._step_motion(0.1, doors_cfg)

@@ -79,7 +79,6 @@ class Elevator:
         self._is_reopen_cycle: bool = False
         self._deferred_ids: set[int] = set()
         self._has_custom_stop_override: bool = False
-        self._standalone_calls: list[tuple[int, int]] = []
 
     @property
     def stop_departure_dir(self) -> Direction:
@@ -153,7 +152,6 @@ class Elevator:
         """Replace stop_queue, compressing consecutive duplicate floors."""
         self.parking_target_floor = None
         self.stop_queue = _compress_consecutive(new_queue)
-        self._standalone_calls.clear()
         self._has_custom_stop_override = True
 
     def set_parking_target(self, floor: int | None) -> None:
@@ -188,23 +186,9 @@ class Elevator:
             elif self.doors_cfg is not None:
                 self._arrive_at_stop(next_y, self.doors_cfg)
 
-    def insert_call_default_look(self, src: int, target: int) -> None:
-        """Validate and insert (src, target) using 3-leg directional LOOK routing."""
-        if not (self.building_cfg.min_floor <= src <= self.building_cfg.max_floor):
-            raise ValueError(f"src ({src}) is outside building range")
-        if not (self.building_cfg.min_floor <= target <= self.building_cfg.max_floor):
-            raise ValueError(f"target ({target}) is outside building range")
-        if src == target:
-            raise ValueError(f"src and target must differ (both {src})")
-
-        call = (src, target)
-        if call not in self._standalone_calls:
-            self._standalone_calls.append(call)
-        self.rebuild_default_look_queue()
-
     def rebuild_default_look_queue(self, *, defer_current_floor: bool = False) -> None:
         """Rebuild stop_queue cleanly from active onboard & waiting obligations in 3 LOOK legs."""
-        if not self.onboard and not self.assigned_waiting and not self._standalone_calls:
+        if not self.onboard and not self.assigned_waiting:
             self.stop_queue = []
             return
 
@@ -241,21 +225,6 @@ class Elevator:
                 leg2=leg2,
                 leg3=leg3,
                 force_defer=force_defer,
-            )
-
-        for src, target in self._standalone_calls:
-            call_dir = Direction.UP if target > src else Direction.DOWN
-            self._place_call_into_legs(
-                src,
-                target,
-                call_dir,
-                at_door_stop=at_door_stop,
-                cur_floor=cur_floor,
-                sweep_dir=sweep_dir,
-                leg1=leg1,
-                leg2=leg2,
-                leg3=leg3,
-                force_defer=False,
             )
 
         ordered = self._sort_legs(sweep_dir, leg1, leg2, leg3)
@@ -328,12 +297,6 @@ class Elevator:
             if abs(ref_m - self.position_m) > _POSITION_EPS_M:
                 return Direction.UP if ref_m > self.position_m else Direction.DOWN
             return first.direction
-        if self._standalone_calls:
-            src, target = self._standalone_calls[0]
-            ref_m = self.building_cfg.floor_to_meters(src)
-            if abs(ref_m - self.position_m) > _POSITION_EPS_M:
-                return Direction.UP if ref_m > self.position_m else Direction.DOWN
-            return Direction.UP if target > src else Direction.DOWN
         return Direction.UP
 
     def _is_in_current_sweep(

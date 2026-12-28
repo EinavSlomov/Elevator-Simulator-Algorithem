@@ -1,10 +1,10 @@
-# M6 Hardware-in-the-Loop Runbook (ESP32 WiFi HTTP & BLE UART)
+# ESP32 Setup and Connection (WiFi and Bluetooth)
 
 Practical guide to flashing the ESP32 microcontroller node and running real-time Destination Dispatch simulations from the PC simulator over **WiFi HTTP** or **BLE Nordic UART Service (NUS)**.
 
 ## 1. Prerequisites
 
-- **Hardware:** Standard ESP32 development board (`esp32dev`, e.g., ESP32-WROOM-32) + USB data cable.
+- **Hardware:** ESP32 development board (`esp32dev`, e.g. ESP32-WROOM-32, or ESP32-C6-DevKitM-1) and a USB data cable.
 - **Firmware Toolchain:** [PlatformIO Core (`pio`)](https://platformio.org/) or PlatformIO IDE extension.
 - **Python Environment:**
   - WiFi HTTP works out of the box with `.venv` (`httpx>=0.27` in `dependencies`).
@@ -15,10 +15,11 @@ Practical guide to flashing the ESP32 microcontroller node and running real-time
 
 ## 2. Build & Flash Firmware (`firmware/esp32_allocator/`)
 
-Three firmware environments are defined in [platformio.ini](../firmware/esp32_allocator/platformio.ini):
+The firmware environments are defined in [platformio.ini](../firmware/esp32_allocator/platformio.ini):
 - `esp32_dual` *(default)*: WiFi HTTP + BLE UART active concurrently.
 - `esp32_wifi`: WiFi HTTP only.
 - `esp32_ble`: BLE NUS only.
+- `esp32c6_dual` / `esp32c6_wifi`: the same for ESP32-C6 boards.
 
 Flash over USB (`115200` baud serial monitor):
 ```powershell
@@ -39,7 +40,7 @@ pio device monitor -b 115200
 
 ```powershell
 # Compare SmartDD vs live ESP32 over WiFi HTTP
-.\.venv\Scripts\elevator-sim.exe --config configs/default_building.json --allocator smart_dd,esp32 --esp32-transport wifi_http --esp32-host 192.168.4.1 --esp32-port 80 --esp32-timeout-ms 250 --out-log outputs/m6_wifi
+.\.venv\Scripts\elevator-sim.exe --config configs/default_building.json --allocator smart_dd,esp32 --esp32-transport wifi_http --esp32-host 192.168.4.1 --esp32-port 80 --esp32-timeout-ms 250 --out-log outputs/esp32_wifi
 
 # Run over BLE UART (with automatic SmartDD fallback enabled)
 .\.venv\Scripts\elevator-sim.exe --config configs/stress_small_2elev.json --allocator esp32 --esp32-transport ble_uart --esp32-ble-name ElevatorESP32 --esp32-timeout-ms 400
@@ -54,11 +55,11 @@ Add `--no-esp32-fallback` only when testing strict fail-fast hardware errors (`A
    .\.venv\Scripts\elevator-sim-web.exe
    ```
 2. Open the Web UI in your browser (`http://127.0.0.1:8000`).
-3. In the right drawer under **Algorithm & Scoreboard → ESP32 Hardware Node (WiFi / BLE)**:
+3. In the right drawer under **Algorithms → ESP32**:
    - Choose `WiFi HTTP` (Host + Port) or `BLE UART` (BLE Device Name), and set Timeout (`250 ms` recommended for WiFi LAN, `400–600 ms` recommended over BLE).
    - Click **Connect & Register ESP32**.
 4. Confirm the status pill turns **Connected** and `ESP32HardwareAllocator (esp32) [hw]` becomes active.
-5. Submit live **Destination Dispatch Kiosk** calls or click **Play** / **Run Instant Benchmark (All Algorithms)** to inspect live RTT (`ms`), `Hits`, and `Fallbacks` alongside software baselines.
+5. Submit live **Destination Dispatch Kiosk** calls or click **Play** / **Run Benchmark & Save** to inspect live RTT (`ms`), `Hits`, and `Fallbacks` alongside software baselines.
 
 ## 5. Troubleshooting
 

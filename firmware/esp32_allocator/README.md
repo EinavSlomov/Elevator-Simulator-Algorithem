@@ -1,9 +1,12 @@
-# ESP32 Destination Dispatch HIL Firmware
+# ESP32 Allocation Firmware
 
 PlatformIO C++17 firmware for running the **zero-heap $O(E \cdot S)$ `OptimalDD` Destination Dispatch** scoring heuristic natively on an `esp32dev` module over **WiFi HTTP** and/or **BLE Nordic UART Service (NUS)**.
 
-## Algorithmic Parity with Python `OptimalDDAllocator`
-- **Zero Dynamic Heap Allocation:** Fixed stack-allocated arrays (`kMaxElevators=16`, `kMaxStops=16`) execute in `< 1 ms` inside the `250 ms` HIL budget.
+## Relation to the Python `OptimalDDAllocator`
+
+This is a compact approximation: the same cost terms, with travel time estimated by a formula instead of simulating the full route. Results are compared in [CONCLUSIONS.md](../../docs/CONCLUSIONS.md#4-esp32).
+
+- **Zero Dynamic Heap Allocation:** Fixed stack-allocated arrays (`kMaxElevators=16`, `kMaxStops=16`).
 - **Compact Wire Fields (`wire.py`):** Consumes `vel` (velocity for braking-commit reachability), `max_w` (oldest waiting call age for load-scaled anti-starvation `grace_eff = 18.0 + 2.0 * min(5.0, avg_stops)`), and `st` (`DOORS_CLOSING` `4.5s` departure guard), with `0.0f` / `false` backward-compatible defaults.
 - **Utilization-Adaptive Scoring:** Mirrors Python `OptimalDD`'s `alpha` tapering (`0.65 -> 0.50`), grouping bonus scaling (`2.5s -> 3.5s`), damped `pax_weight_scale=0.25`, and soft quadratic capacity curve.
 
@@ -12,6 +15,7 @@ PlatformIO C++17 firmware for running the **zero-heap $O(E \cdot S)$ `OptimalDD`
 - `esp32_dual` *(default)*: Runs both WiFi HTTP server (`port 80`: `GET /health`, `POST /allocate`) and BLE NUS server (`ElevatorESP32`) concurrently.
 - `esp32_wifi`: WiFi HTTP only.
 - `esp32_ble`: BLE UART (NUS) only.
+- `esp32c6_dual` / `esp32c6_wifi`: the same for ESP32-C6 boards.
 - `native`: Host C++17 unit test suite (15 tests: `src/allocator_logic.cpp` + `test/test_native_allocator/test_allocator.cpp`).
 
 ## Quick Build & Flash

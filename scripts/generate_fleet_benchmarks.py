@@ -1,4 +1,4 @@
-"""Reproducible M7 multi-fleet/profile benchmark matrix & pure-Python SVG charts."""
+"""Reproducible multi-fleet/profile benchmark matrix & pure-Python SVG charts."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from typing import Any
 from elevator_sim.allocators import (
     FCFSAllocator,
     NearestElevatorAllocator,
+    OptimalDDAllocator,
     SCANLookAllocator,
     SmartDestinationDispatchAllocator,
 )
@@ -32,6 +33,11 @@ from elevator_sim.core import (
 from elevator_sim.generator import RequestGenerator
 from elevator_sim.hardware import ESP32HardwareConfig, create_esp32_allocator
 
+try:
+    from scripts.esp32_emulator import EMULATED_ALGO, choose_elevator
+except ModuleNotFoundError:  # executed directly as ``python scripts/...``
+    from esp32_emulator import EMULATED_ALGO, choose_elevator
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIGS_DIR = REPO_ROOT / "configs"
 
@@ -40,88 +46,16 @@ ALLOCATOR_COLORS: dict[str, str] = {
     "Nearest": "#f59e0b",
     "SCANLook": "#a78bfa",
     "SmartDD": "#38bdf8",
-    "ESP32 HIL": "#22c55e",
+    "OptimalDD": "#f472b6",
+    "ESP32 (emulated)": "#22c55e",
 }
-
-
-def _esp32_firmware_score_mirror(payload: dict[str, Any]) -> int:
-    """Pure-Python equivalent of firmware/esp32_allocator/src/allocator_logic.cpp."""
-    req = payload["req"]
-    bldg = payload["bldg"]
-    fh = float(bldg["fh"]) or 3.5
-    elevs = bldg["elevs"]
-    if not elevs:
-        return 0
-
-    src = int(req["src"])
-    tgt = int(req["tgt"])
-    pax = int(req["pax"])
-    wt = float(req["wt"])
-    req_dir = 1 if tgt > src else (-1 if tgt < src else 0)
-
-    def _travel(dist_floors: float) -> float:
-        d_m = abs(dist_floors) * fh
-        if d_m <= 1e-4:
-            return 0.0
-        v, a = 2.5, 1.0
-        if d_m >= (v * v) / a:
-            return (d_m / v) + (v / a)
-        return 2.0 * math.sqrt(d_m / a)
-
-    best_id = int(elevs[0]["id"])
-    best_score = float("inf")
-    door_cycle_s = 5.3
-    for elev in elevs:
-        fl = float(elev["fl"])
-        edir = int(elev["dir"])
-        stops = [int(s) for s in elev["stops"]]
-        if edir == 0 and not stops:
-            wait_est = _travel(src - fl)
-        elif edir == req_dir and (
-            (req_dir > 0 and src >= fl - 0.15) or (req_dir < 0 and src <= fl + 0.15)
-        ):
-            between = sum(
-                1
-                for s in stops
-                if (req_dir > 0 and fl < s < src) or (req_dir < 0 and fl > s > src)
-            )
-            wait_est = _travel(src - fl) + between * door_cycle_s
-        else:
-            extreme = fl
-            for s in stops:
-                if edir >= 0 and s > extreme:
-                    extreme = float(s)
-                elif edir < 0 and s < extreme:
-                    extreme = float(s)
-            wait_est = (
-                _travel(extreme - fl)
-                + _travel(src - extreme)
-                + len(stops) * (0.65 * door_cycle_s)
-            )
-
-        new_cost = (wait_est + _travel(float(tgt - src))) * pax
-        src_in, tgt_in = src in stops, tgt in stops
-        new_stops = (0 if src_in else 1) + (0 if tgt_in else 1)
-        existing_delay = 0.65 * int(elev["pax"]) * (new_stops * door_cycle_s)
-        bonus = (1.5 if src_in else 0.0) + (1.5 if tgt_in else 0.0)
-        overload = (
-            120.0
-            if (int(elev["pax"]) + pax > int(elev["cap"]))
-            or (float(elev["wt"]) + wt > float(elev["cap_w"]) + 1e-3)
-            else 0.0
-        )
-        score = new_cost + existing_delay - bonus + overload
-        if score < best_score:
-            best_score = score
-            best_id = int(elev["id"])
-    return best_id
 
 
 def _start_esp32_twin() -> tuple[ThreadingHTTPServer, int]:
     class _TwinHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
             if self.path == "/health":
-                body = b'{"status":"ok","algo":"esp32_smart_dd"}'
+                body = json.dumps({"status": "ok", "algo": EMULATED_ALGO}).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
@@ -139,9 +73,9 @@ def _start_esp32_twin() -> tuple[ThreadingHTTPServer, int]:
                 out = json.dumps(
                     {
                         "req_id": payload["req"]["id"],
-                        "elevator_id": _esp32_firmware_score_mirror(payload),
+                        "elevator_id": choose_elevator(payload),
                         "stop_queue_override": None,
-                        "algo": "esp32_smart_dd",
+                        "algo": EMULATED_ALGO,
                         "device_us": 260,
                     }
                 ).encode("utf-8")
@@ -175,8 +109,9 @@ def _run_suite_for_scenario(
         ("Nearest", NearestElevatorAllocator()),
         ("SCANLook", SCANLookAllocator()),
         ("SmartDD", SmartDestinationDispatchAllocator()),
+        ("OptimalDD", OptimalDDAllocator()),
         (
-            "ESP32 HIL",
+            "ESP32 (emulated)",
             create_esp32_allocator(
                 ESP32HardwareConfig(
                     transport="wifi_http",
@@ -503,7 +438,7 @@ def generate_outputs(
         newline="\n",
     )
 
-    alloc_order = ["FCFS", "Nearest", "SCANLook", "SmartDD", "ESP32 HIL"]
+    alloc_order = ["FCFS", "Nearest", "SCANLook", "SmartDD", "OptimalDD", "ESP32 (emulated)"]
 
     fleet_cats = ["2E", "4E", "6E", "8E"]
     fleet_series: list[tuple[str, str, list[float]]] = []
@@ -552,7 +487,7 @@ def generate_outputs(
     (figures_dir / "profile_comparison_4e.svg").write_text(
         render_grouped_bar_svg(
             title="Traffic Profile Matrix (4 Elevators, Heavy Load): Mean Total Time (T)",
-            subtitle="All 5 NHPP traffic profiles comparing baselines, SmartDD, and ESP32 HIL",
+            subtitle="All 5 NHPP traffic profiles: baselines, smart allocators, emulated ESP32",
             categories=profile_cats,
             series=profile_series,
             y_label="Mean Total Time (s)",
@@ -578,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out-json",
         type=Path,
-        default=REPO_ROOT / "docs" / "results" / "m7_benchmark_summary.json",
+        default=REPO_ROOT / "reports" / "results" / "fleet_benchmark_summary.json",
     )
     parser.add_argument(
         "--figures-dir",
@@ -592,7 +527,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     summary = generate_outputs(args.out_json, args.figures_dir, quick=args.quick)
-    print(f"Generated M7 benchmarks & SVG figures in {summary['elapsed_s']}s")
+    print(f"Generated fleet benchmarks & SVG figures in {summary['elapsed_s']}s")
     return 0
 
 

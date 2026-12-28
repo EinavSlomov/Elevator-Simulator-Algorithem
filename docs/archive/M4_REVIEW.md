@@ -1,9 +1,9 @@
 # Milestone M4 Code Review & Remediation Checklist (`58% → 78%`)
 
 **Reviewed Range:** `ec23985..c757a03` (M4 Phases 1–6)  
-**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](./superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
-**Plan Reference:** [M4-web-3d-gui.md](./superpowers/plans/M4-web-3d-gui.md)  
-**Roadmap Reference:** [MASTER_ROADMAP.md](./MASTER_ROADMAP.md)  
+**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
+**Plan Reference:** [M4-web-3d-gui.md](superpowers/plans/M4-web-3d-gui.md)  
+**Roadmap Reference:** [MASTER_ROADMAP.md](MASTER_ROADMAP.md)  
 **Baseline Verification:** `172 passed` (`pytest`), `All checks passed!` (`ruff check src tests`), live Chromium E2E pass on `http://127.0.0.1:8042/`  
 **Verdict:** **M4 Exit Gates met; M4.1 hardening fixes applied (`0` Critical, `3` Important, `2` Minor/Polish)**
 

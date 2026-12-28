@@ -5,6 +5,7 @@ const DEFAULT_ALGO_LABELS = {
   nearest: "Nearest",
   scan: "Medium (SCAN)",
   smart_dd: "Smart (SmartDD)",
+  optimal_dd: "Smart (OptimalDD)",
 };
 
 function defaultLabelFor(item) {
@@ -321,7 +322,7 @@ export function createScoreboardController({
 
   function renderAllocators(data) {
     registeredAllocators = Array.isArray(data.allocators) ? data.allocators : [];
-    const activeId = data.active_allocator_id || "smart_dd";
+    const activeId = data.active_allocator_id || "optimal_dd";
     allocatorSelect.innerHTML = "";
     for (const item of registeredAllocators) {
       const opt = document.createElement("option");

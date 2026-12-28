@@ -1,9 +1,9 @@
 # Milestone M2 Code Review & Remediation Checklist (`28% → 42%`)
 
 **Reviewed Range:** `44975f7..10f43a3` (M2 Phases 1–5)  
-**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](./superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
-**Plan Reference:** [M2-stress-generator.md](./superpowers/plans/M2-stress-generator.md)  
-**Roadmap Reference:** [MASTER_ROADMAP.md](./MASTER_ROADMAP.md)  
+**Spec Reference:** [2026-11-30-smart-elevator-simulator-design.md](superpowers/specs/2026-11-30-smart-elevator-simulator-design.md)  
+**Plan Reference:** [M2-stress-generator.md](superpowers/plans/M2-stress-generator.md)  
+**Roadmap Reference:** [MASTER_ROADMAP.md](MASTER_ROADMAP.md)  
 **Baseline Verification:** `109 passed` (`pytest`), `All checks passed!` (`ruff check src tests`), clean working tree on `main`  
 **Verdict:** **Ready for M3 after a focused M2.1 hardening pass** (`2 Critical`, `3 Important`, `2 Test-Hardening Recommendations`)
 
@@ -13,7 +13,7 @@
 
 ## 1. Strengths (What M2 Did Well)
 
-1. **Clean Separation of Analytical Scaling, Stochastic Thinning, and I/O:** Keeping [scaling.py](../src/elevator_sim/generator/scaling.py), [request_generator.py](../src/elevator_sim/generator/request_generator.py), and [io.py](../src/elevator_sim/generator/io.py) decoupled makes formulas directly testable without RNG noise and keeps every module cohesive and concise.
+1. **Clean Separation of Analytical Scaling, Stochastic Thinning, and I/O:** Keeping [scaling.py](../../src/elevator_sim/generator/scaling.py), [request_generator.py](../../src/elevator_sim/generator/request_generator.py), and [io.py](../../src/elevator_sim/generator/io.py) decoupled makes formulas directly testable without RNG noise and keeps every module cohesive and concise.
 2. **Verified Empirical Stress Calibration:** On `configs/stress_heavy_6elev.json` (6 elevators, `-2..20` floors, `EXTREME` `stress_wave` over 300s), the baseline round-robin allocator completes with `unserved_requests == 0` while triggering genuine `capacity_overflow_count > 0`, and `INTERFLOOR_RANDOM` with `E[G] = 3.0` tracks `base_passenger_rate_pps` closely (`0.4214` vs `0.4392 pax/s`, ratio `0.959`).
 3. **Deterministic Isolation & Save/Reload Parity:** `RequestGenerator` uses an isolated `random.Random(seed)` instance (zero global RNG mutation), and raw vs CSV-reloaded vs JSON-reloaded runs produce byte-identical Ex3 Item 10 CSV logs and identical `BenchmarkResult` metrics.
 4. **Ex3 Item 7 Interoperability:** `io.py` cleanly supports both canonical 6-column LF UTF-8 CSV/envelope JSON and compact 3-column `time,src,target` CSV / bare JSON arrays, including Unicode paths and BOM-prefixed CSVs.

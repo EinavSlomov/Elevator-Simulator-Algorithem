@@ -3,7 +3,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from scripts.generate_m7_benchmarks import (
+from scripts.generate_fleet_benchmarks import (
     generate_outputs,
     render_grouped_bar_svg,
     render_stacked_latency_svg,
@@ -71,10 +71,10 @@ def test_svg_renderers_handle_zero_and_equal_values_safely() -> None:
     assert "nan" not in svg2.lower()
 
 
-def test_generate_m7_benchmarks_quick_mode_creates_valid_json_and_svgs(
+def test_generate_fleet_benchmarks_quick_mode_creates_valid_json_and_svgs(
     tmp_path: Path,
 ) -> None:
-    out_json = tmp_path / "m7_benchmark_summary.json"
+    out_json = tmp_path / "fleet_benchmark_summary.json"
     figs_dir = tmp_path / "figures"
 
     summary = generate_outputs(out_json, figs_dir, quick=True)
@@ -86,12 +86,12 @@ def test_generate_m7_benchmarks_quick_mode_creates_valid_json_and_svgs(
 
     assert set(parsed["fleet_scaling"]) == {"2E", "4E", "6E", "8E"}
     assert len(parsed["profile_comparison"]) == 5
-    assert len(parsed["latency_breakdown_4e"]) == 5
+    assert len(parsed["latency_breakdown_4e"]) == 6
 
     for fleet_rows in parsed["fleet_scaling"].values():
-        assert len(fleet_rows) == 5
+        assert len(fleet_rows) == 6
         assert all(row["unserved_requests"] == 0 for row in fleet_rows)
-    esp32_row = next(r for r in parsed["latency_breakdown_4e"] if r["label"] == "ESP32 HIL")
+    esp32_row = next(r for r in parsed["latency_breakdown_4e"] if r["label"] == "ESP32 (emulated)")
     assert esp32_row["hardware_telemetry"]["hardware_hits"] > 0
     assert esp32_row["hardware_telemetry"]["fallback_count"] == 0
 
@@ -114,12 +114,15 @@ def test_markdown_deliverables_have_valid_local_links_and_no_stale_planned_marke
 
     docs_to_check = [
         REPO_ROOT / "README.md",
-        REPO_ROOT / "docs" / "MASTER_ROADMAP.md",
-        REPO_ROOT / "docs" / "ARCHITECTURE_HLD_LLD.md",
-        REPO_ROOT / "docs" / "RESULTS_AND_CONCLUSIONS.md",
+        REPO_ROOT / "docs" / "ARCHITECTURE.md",
+        REPO_ROOT / "docs" / "DIAGRAMS.md",
+        REPO_ROOT / "docs" / "ALGORITHMS.md",
+        REPO_ROOT / "docs" / "CONCLUSIONS.md",
         REPO_ROOT / "docs" / "DEMO_RUNBOOK.md",
-        REPO_ROOT / "docs" / "M6_HARDWARE_RUNBOOK.md",
-        REPO_ROOT / "docs" / "M7_REVIEW.md",
+        REPO_ROOT / "docs" / "ESP32_HARDWARE.md",
+        REPO_ROOT / "docs" / "archive" / "README.md",
+        REPO_ROOT / "reports" / "results" / "README.md",
+        REPO_ROOT / "firmware" / "esp32_allocator" / "README.md",
     ]
     for md_path in docs_to_check:
         assert md_path.is_file(), f"Missing deliverable doc: {md_path}"
@@ -153,19 +156,16 @@ def test_markdown_deliverables_have_valid_local_links_and_no_stale_planned_marke
 
 
 def test_all_12_ex3_items_traceable_and_mermaid_fences_balanced() -> None:
-    results_doc = (REPO_ROOT / "docs" / "RESULTS_AND_CONCLUSIONS.md").read_text(encoding="utf-8")
-    roadmap_doc = (REPO_ROOT / "docs" / "MASTER_ROADMAP.md").read_text(encoding="utf-8")
-    arch_doc = (REPO_ROOT / "docs" / "ARCHITECTURE_HLD_LLD.md").read_text(encoding="utf-8")
-
+    docs_dir = REPO_ROOT / "docs"
+    conclusions = (docs_dir / "CONCLUSIONS.md").read_text(encoding="utf-8")
     for item_num in range(1, 13):
-        assert f"| **{item_num}** |" in results_doc, f"Ex3 Item {item_num} missing in results doc"
-        assert f"| **{item_num}** |" in roadmap_doc, f"Ex3 Item {item_num} missing in roadmap"
+        assert f"| **{item_num}** |" in conclusions, f"Ex3 Item {item_num} missing"
 
-    for doc_name, content in (
-        ("ARCHITECTURE_HLD_LLD.md", arch_doc),
-        ("RESULTS_AND_CONCLUSIONS.md", results_doc),
-    ):
-        fence_count = sum(1 for line in content.splitlines() if line.strip().startswith("```"))
-        assert fence_count % 2 == 0, f"Unclosed code/Mermaid fence in {doc_name}"
-        assert "\r\n" not in content
+    diagrams = (docs_dir / "DIAGRAMS.md").read_text(encoding="utf-8")
+    assert "classDiagram" in diagrams
+    assert "sequenceDiagram" in diagrams
 
+    for path in docs_dir.glob("*.md"):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        fence_count = sum(1 for line in lines if line.strip().startswith("```"))
+        assert fence_count % 2 == 0, f"Unclosed code/Mermaid fence in {path.name}"

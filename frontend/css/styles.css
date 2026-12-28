@@ -204,47 +204,6 @@ body {
   font-weight: 500;
 }
 
-/* Popover Menu */
-.popover-anchor {
-  position: relative;
-}
-
-.popover-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  min-width: 148px;
-  padding: 5px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-md);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  z-index: 50;
-}
-
-.popover-item {
-  width: 100%;
-  text-align: left;
-  padding: 7px 10px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-main);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.12s ease;
-}
-
-.popover-item:hover {
-  background: var(--surface-hover);
-  color: var(--accent-hover);
-}
-
 /* Buttons & Inputs */
 .btn {
   appearance: none;
@@ -597,12 +556,6 @@ textarea:focus {
 .form-grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.form-grid-3 {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
   gap: 8px;
 }
 
@@ -987,16 +940,6 @@ textarea:focus {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-secondary);
-}
-
-.export-row {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.export-row .btn {
-  flex: 1;
 }
 
 /* ESP32 Hardware Status Pill & Telemetry */

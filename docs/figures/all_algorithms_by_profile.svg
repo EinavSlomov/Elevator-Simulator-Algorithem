@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="480" viewBox="0 0 940 480" font-family="Segoe UI, Arial, sans-serif">
+<rect width="940" height="480" rx="12" fill="#0f172a"/>
+<text x="84" y="34" fill="#f8fafc" font-size="18" font-weight="700">Mean Total Time by Traffic Profile (lower is better)</text>
+<text x="84" y="55" fill="#94a3b8" font-size="12">Average over 2, 4 and 6 elevators and 10 random seeds, heavy load</text>
+<rect x="84" y="68" width="12" height="12" rx="3" fill="#94a3b8"/>
+<text x="101" y="78" fill="#cbd5e1" font-size="11.5">FCFS</text>
+<rect x="140.8" y="68" width="12" height="12" rx="3" fill="#f59e0b"/>
+<text x="157.8" y="78" fill="#cbd5e1" font-size="11.5">Nearest</text>
+<rect x="219.20000000000002" y="68" width="12" height="12" rx="3" fill="#a78bfa"/>
+<text x="236.20000000000002" y="78" fill="#cbd5e1" font-size="11.5">SCANLook</text>
+<rect x="304.8" y="68" width="12" height="12" rx="3" fill="#38bdf8"/>
+<text x="321.8" y="78" fill="#cbd5e1" font-size="11.5">SmartDD</text>
+<rect x="383.20000000000005" y="68" width="12" height="12" rx="3" fill="#f472b6"/>
+<text x="400.20000000000005" y="78" fill="#cbd5e1" font-size="11.5">OptimalDD</text>
+<line x1="84" y1="416.0" x2="910" y2="416.0" stroke="#1e293b" stroke-width="1"/>
+<text x="74" y="420.0" fill="#94a3b8" font-size="11" text-anchor="end">0</text>
+<line x1="84" y1="336.0" x2="910" y2="336.0" stroke="#1e293b" stroke-width="1"/>
+<text x="74" y="340.0" fill="#94a3b8" font-size="11" text-anchor="end">25</text>
+<line x1="84" y1="256.0" x2="910" y2="256.0" stroke="#1e293b" stroke-width="1"/>
+<text x="74" y="260.0" fill="#94a3b8" font-size="11" text-anchor="end">50</text>
+<line x1="84" y1="176.0" x2="910" y2="176.0" stroke="#1e293b" stroke-width="1"/>
+<text x="74" y="180.0" fill="#94a3b8" font-size="11" text-anchor="end">75</text>
+<line x1="84" y1="96.0" x2="910" y2="96.0" stroke="#1e293b" stroke-width="1"/>
+<text x="74" y="100.0" fill="#94a3b8" font-size="11" text-anchor="end">100</text>
+<text x="24" y="256.0" fill="#cbd5e1" font-size="12" text-anchor="middle" transform="rotate(-90 24 256.0)">Mean Total Time (s)</text>
+<text x="166.6" y="454" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">morning up peak</text>
+<rect x="102.2" y="207.9" width="22.6" height="208.1" rx="3" fill="#94a3b8"/>
+<text x="113.5" y="202.9" fill="#cbd5e1" font-size="9.5" text-anchor="middle">65.0</text>
+<rect x="128.7" y="222.9" width="22.6" height="193.1" rx="3" fill="#f59e0b"/>
+<text x="140.0" y="217.9" fill="#cbd5e1" font-size="9.5" text-anchor="middle">60.3</text>
+<rect x="155.3" y="238.5" width="22.6" height="177.5" rx="3" fill="#a78bfa"/>
+<text x="166.6" y="233.5" fill="#cbd5e1" font-size="9.5" text-anchor="middle">55.5</text>
+<rect x="181.9" y="253.9" width="22.6" height="162.1" rx="3" fill="#38bdf8"/>
+<text x="193.2" y="248.9" fill="#cbd5e1" font-size="9.5" text-anchor="middle">50.6</text>
+<rect x="208.5" y="255.5" width="22.6" height="160.5" rx="3" fill="#f472b6"/>
+<text x="219.7" y="250.5" fill="#cbd5e1" font-size="9.5" text-anchor="middle">50.2</text>
+<text x="331.8" y="454" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">evening down peak</text>
+<rect x="267.4" y="175.2" width="22.6" height="240.8" rx="3" fill="#94a3b8"/>
+<text x="278.7" y="170.2" fill="#cbd5e1" font-size="9.5" text-anchor="middle">75.3</text>
+<rect x="293.9" y="165.1" width="22.6" height="250.9" rx="3" fill="#f59e0b"/>
+<text x="305.2" y="160.1" fill="#cbd5e1" font-size="9.5" text-anchor="middle">78.4</text>
+<rect x="320.5" y="207.0" width="22.6" height="209.0" rx="3" fill="#a78bfa"/>
+<text x="331.8" y="202.0" fill="#cbd5e1" font-size="9.5" text-anchor="middle">65.3</text>
+<rect x="347.1" y="244.1" width="22.6" height="171.9" rx="3" fill="#38bdf8"/>
+<text x="358.4" y="239.1" fill="#cbd5e1" font-size="9.5" text-anchor="middle">53.7</text>
+<rect x="373.7" y="243.5" width="22.6" height="172.5" rx="3" fill="#f472b6"/>
+<text x="384.9" y="238.5" fill="#cbd5e1" font-size="9.5" text-anchor="middle">53.9</text>
+<text x="497.0" y="454" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">lunch two way</text>
+<rect x="432.6" y="167.4" width="22.6" height="248.6" rx="3" fill="#94a3b8"/>
+<text x="443.9" y="162.4" fill="#cbd5e1" font-size="9.5" text-anchor="middle">77.7</text>
+<rect x="459.1" y="177.8" width="22.6" height="238.2" rx="3" fill="#f59e0b"/>
+<text x="470.4" y="172.8" fill="#cbd5e1" font-size="9.5" text-anchor="middle">74.4</text>
+<rect x="485.7" y="211.1" width="22.6" height="204.9" rx="3" fill="#a78bfa"/>
+<text x="497.0" y="206.1" fill="#cbd5e1" font-size="9.5" text-anchor="middle">64.0</text>
+<rect x="512.3" y="241.9" width="22.6" height="174.1" rx="3" fill="#38bdf8"/>
+<text x="523.6" y="236.9" fill="#cbd5e1" font-size="9.5" text-anchor="middle">54.4</text>
+<rect x="538.9" y="238.8" width="22.6" height="177.2" rx="3" fill="#f472b6"/>
+<text x="550.1" y="233.8" fill="#cbd5e1" font-size="9.5" text-anchor="middle">55.4</text>
+<text x="662.2" y="454" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">interfloor random</text>
+<rect x="597.8" y="167.5" width="22.6" height="248.5" rx="3" fill="#94a3b8"/>
+<text x="609.1" y="162.5" fill="#cbd5e1" font-size="9.5" text-anchor="middle">77.6</text>
+<rect x="624.3" y="156.3" width="22.6" height="259.7" rx="3" fill="#f59e0b"/>
+<text x="635.6" y="151.3" fill="#cbd5e1" font-size="9.5" text-anchor="middle">81.2</text>
+<rect x="650.9" y="210.4" width="22.6" height="205.6" rx="3" fill="#a78bfa"/>
+<text x="662.2" y="205.4" fill="#cbd5e1" font-size="9.5" text-anchor="middle">64.3</text>
+<rect x="677.5" y="235.4" width="22.6" height="180.6" rx="3" fill="#38bdf8"/>
+<text x="688.8" y="230.4" fill="#cbd5e1" font-size="9.5" text-anchor="middle">56.4</text>
+<rect x="704.1" y="237.0" width="22.6" height="179.0" rx="3" fill="#f472b6"/>
+<text x="715.3" y="232.0" fill="#cbd5e1" font-size="9.5" text-anchor="middle">55.9</text>
+<text x="827.4" y="454" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">stress wave</text>
+<rect x="763.0" y="152.5" width="22.6" height="263.5" rx="3" fill="#94a3b8"/>
+<text x="774.3" y="147.5" fill="#cbd5e1" font-size="9.5" text-anchor="middle">82.4</text>
+<rect x="789.5" y="169.0" width="22.6" height="247.0" rx="3" fill="#f59e0b"/>
+<text x="800.8" y="164.0" fill="#cbd5e1" font-size="9.5" text-anchor="middle">77.2</text>
+<rect x="816.1" y="185.0" width="22.6" height="231.0" rx="3" fill="#a78bfa"/>
+<text x="827.4" y="180.0" fill="#cbd5e1" font-size="9.5" text-anchor="middle">72.2</text>
+<rect x="842.7" y="225.6" width="22.6" height="190.4" rx="3" fill="#38bdf8"/>
+<text x="854.0" y="220.6" fill="#cbd5e1" font-size="9.5" text-anchor="middle">59.5</text>
+<rect x="869.3" y="223.4" width="22.6" height="192.6" rx="3" fill="#f472b6"/>
+<text x="880.5" y="218.4" fill="#cbd5e1" font-size="9.5" text-anchor="middle">60.2</text>
+</svg>

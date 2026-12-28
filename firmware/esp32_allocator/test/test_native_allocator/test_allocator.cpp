@@ -7,6 +7,7 @@ using elevator_hil::CompactBuilding;
 using elevator_hil::CompactElevator;
 using elevator_hil::CompactRequest;
 using elevator_hil::kMaxElevators;
+using elevator_hil::score_elevator;
 using elevator_hil::select_best_elevator;
 
 namespace {
@@ -304,7 +305,12 @@ void test_stop_count_clamped_at_max_stops() {
   req.id = 14;
   req.src = 1;
   req.target = 5;
-  assert(select_best_elevator(req, bldg) == 1);
+
+  // An oversized stop_count must be read as exactly kMaxStops (no out-of-bounds stops).
+  const float oversized = score_elevator(req, bldg.elevators[0], bldg);
+  bldg.elevators[0].stop_count = static_cast<int8_t>(elevator_hil::kMaxStops);
+  const float at_limit = score_elevator(req, bldg.elevators[0], bldg);
+  assert(oversized == at_limit);
 }
 
 void test_out_of_range_best_id_falls_back_to_zero() {
