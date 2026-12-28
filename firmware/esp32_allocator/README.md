@@ -29,5 +29,6 @@ pio device monitor -b 115200
 pio test -e native
 ```
 
+- A recorded run on a physical ESP32-C6 is described in [ESP32_HARDWARE.md](../../docs/ESP32_HARDWARE.md#recorded-run-on-a-physical-board).
 - Pass `-DWIFI_STA_SSID=\"YourSSID\" -DWIFI_STA_PASS=\"YourPass\"` in `platformio.ini` to join an existing router; otherwise the ESP32 starts a SoftAP named `ElevatorESP32-Setup` (password `elevator123`) at `192.168.4.1`.
 - Built-in blue LED (`GPIO 2`) pulses briefly on every completed hardware allocation, and timing diagnostics (`device_us`) print over USB Serial (`115200`).

@@ -42,6 +42,10 @@ Averages over 150 scenarios: 2, 4 and 6 elevators, 5 traffic profiles, 10 random
 
 How each one works and where it wins: [docs/ALGORITHMS.md](docs/ALGORITHMS.md).
 
+## Running on the ESP32
+
+Our allocation algorithm was flashed to an ESP32-C6 and run there. In a recorded run the board made all 111 decisions, with the PC fallback disabled. The evidence (firmware comparison, the board's own output and a screenshot) is in [ESP32_HARDWARE.md](docs/ESP32_HARDWARE.md#recorded-run-on-a-physical-board).
+
 ## Documents
 
 | Document | Contents |
@@ -50,7 +54,7 @@ How each one works and where it wins: [docs/ALGORITHMS.md](docs/ALGORITHMS.md).
 | [CONCLUSIONS.md](docs/CONCLUSIONS.md) | Results, conclusions, limitations and assignment coverage (Items 1–12) |
 | [DIAGRAMS.md](docs/DIAGRAMS.md) | Class, sequence and state diagrams |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Optimization problem, high-level design, log and message formats |
-| [ESP32_HARDWARE.md](docs/ESP32_HARDWARE.md) | Flashing and connecting the ESP32 |
+| [ESP32_HARDWARE.md](docs/ESP32_HARDWARE.md) | Flashing and connecting the ESP32, recorded run on the board |
 | [DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) | Five-minute live demo script |
 | [reports/results/](reports/results/README.md) | Raw result tables, charts and sample runs |
 

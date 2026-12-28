@@ -28,6 +28,16 @@ pio run -e esp32_dual -t upload
 pio device monitor -b 115200
 ```
 
+For the ESP32-C6 used in this project, flash with `pio run -e esp32c6_wifi -t upload`.
+
+To check that a board holds the current build, without writing to it (requires `pip install esptool`; replace `COM8` with your port):
+
+```powershell
+python -m esptool --chip esp32c6 --port COM8 verify-flash 0x10000 .pio/build/esp32c6_wifi/firmware.bin
+```
+
+`Verification successful (digest matched)` means that the program on the board is identical to the build.
+
 ### WiFi Networking Modes
 - **Existing WiFi Router (STA):** Add `-DWIFI_STA_SSID=\"YourSSID\"` and `-DWIFI_STA_PASS=\"YourPassword\"` to `build_flags` in `platformio.ini` before flashing; note the `[WiFi STA] IP: ...` printed on Serial.
 - **Direct SoftAP Mode *(default if STA unset or unreachable)*:** Connect your PC to WiFi SSID **`ElevatorESP32-Setup`** (password `elevator123`); the node serves HTTP on **`192.168.4.1:80`**.
@@ -80,18 +90,35 @@ The `hardware_telemetry` section of the saved file lists the number of answers f
 
 ### Recorded run on a physical board
 
-On 28 December 2026 the default building (111 calls, 4 elevators) was run on the board over WiFi, with the fallback disabled. The full record is in [esp32_board_run.json](../reports/results/esp32_board_run.json).
+On 28 December 2026 the default building (111 calls, 4 elevators) was run on our ESP32-C6 over WiFi, with the fallback disabled.
 
 | Measure | Result |
 |---|---|
-| Decisions answered by the board | 111 of 111, with no timeouts or errors |
+| Firmware on the board | Identical to our `esp32c6_wifi` build (1,105,600 bytes, digest matched) |
+| Decisions made by the board | 111 of 111, with no timeouts or errors |
 | `alloc_count` on the board, before and after | 0 → 111 |
+| Decisions printed by the board over USB | 111, each identical to the one received by the PC |
 | Same choice as the Python port of the algorithm | 111 of 111 |
-| Computation time on the board | 827 µs on average, 5140 µs at most |
-| Round-trip time over WiFi | 24 ms on average, 46 ms at most |
+| Computation time on the board | 884 µs on average, 1020 µs at most |
+| Round-trip time over WiFi | 27 ms on average, 41 ms at most |
 | Mean total time per passenger | 70.53 s, all passengers served |
 
-The ESP32 figures in the fleet benchmark (2–8 elevators) come from the emulator.
+The first lines printed by the board:
+
+```text
+[ESP32] req=1 (0->9) -> E0 in 768 us
+[ESP32] req=2 (0->11) -> E1 in 1020 us
+[ESP32] req=3 (1->2) -> E2 in 866 us
+[ESP32] req=4 (0->1) -> E3 in 870 us
+```
+
+Files: [run record](../reports/results/esp32_board_run.json) and [full board output](../reports/results/esp32_board_serial.txt).
+
+The Web UI in a separate session on the same board, with the ESP32 as the active algorithm and its panel (bottom right) showing **Connected**:
+
+![Web UI connected to the ESP32 board](figures/esp32_board_connected.png)
+
+The recorded run used WiFi. Bluetooth is covered by automated tests with a simulated client, not by a run on the board. The ESP32 figures in the fleet benchmark (2–8 elevators) come from the emulator.
 
 ## 6. Troubleshooting
 

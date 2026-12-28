@@ -1,7 +1,15 @@
 {
-  "description": "Run on a physical ESP32 board over WiFi with the PC fallback disabled",
+  "description": "Run on a physical ESP32-C6 board over WiFi with the PC fallback disabled",
   "date": "2026-12-28",
   "config": "configs/default_building.json",
+  "chip": "ESP32-C6FH8 (revision v0.2)",
+  "flash_check": {
+    "tool": "esptool verify-flash",
+    "build_environment": "esp32c6_wifi",
+    "firmware_bytes": 1105600,
+    "firmware_sha256": "2e0125c20817dade8f8f934e91d6b282e7d9a249a1aa9bb0ed332823cc428dd0",
+    "result": "digest matched"
+  },
   "health_before": {
     "status": "ok",
     "algo": "esp32_optimal_dd",
@@ -11,7 +19,7 @@
   "health_after": {
     "status": "ok",
     "algo": "esp32_optimal_dd",
-    "heap_free": 312108,
+    "heap_free": 312264,
     "alloc_count": 111
   },
   "result": {
@@ -37,7 +45,7 @@
     "total_stops": 106,
     "total_door_reopens": 2,
     "capacity_overflow_count": 8,
-    "compute_time_ms": 2820.949500077404,
+    "compute_time_ms": 3072.393300011754,
     "warnings_count": 0,
     "in_flight_requests": 0,
     "unserved_boarded_count": 0,
@@ -55,15 +63,15 @@
       "circuit_open_skips": 0,
       "consecutive_failures": 0,
       "circuit_open": false,
-      "mean_rtt_ms": 24.457,
-      "p95_rtt_ms": 36.559,
-      "max_rtt_ms": 46.41,
-      "last_rtt_ms": 30.781,
+      "mean_rtt_ms": 26.931,
+      "p95_rtt_ms": 38.319,
+      "max_rtt_ms": 41.215,
+      "last_rtt_ms": 30.03,
       "last_error": null,
       "last_device_algo": "esp32_optimal_dd",
-      "last_device_us": 746.0,
-      "last_heap_free": 309208,
-      "min_heap_free": 308304
+      "last_device_us": 861.0,
+      "last_heap_free": 309504,
+      "min_heap_free": 308892
     }
   },
   "decisions": [
@@ -72,777 +80,777 @@
       "src": 0,
       "target": 9,
       "elevator_id": 0,
-      "device_us": 655
+      "device_us": 768
     },
     {
       "req_id": 2,
       "src": 0,
       "target": 11,
       "elevator_id": 1,
-      "device_us": 693
+      "device_us": 1020
     },
     {
       "req_id": 3,
       "src": 1,
       "target": 2,
       "elevator_id": 2,
-      "device_us": 733
+      "device_us": 866
     },
     {
       "req_id": 4,
       "src": 0,
       "target": 1,
       "elevator_id": 3,
-      "device_us": 752
+      "device_us": 870
     },
     {
       "req_id": 5,
       "src": 0,
       "target": 9,
       "elevator_id": 2,
-      "device_us": 744
+      "device_us": 872
     },
     {
       "req_id": 6,
       "src": 12,
       "target": 3,
       "elevator_id": 3,
-      "device_us": 750
+      "device_us": 866
     },
     {
       "req_id": 7,
       "src": 0,
       "target": 10,
       "elevator_id": 2,
-      "device_us": 727
+      "device_us": 838
     },
     {
       "req_id": 8,
       "src": 0,
       "target": 13,
       "elevator_id": 2,
-      "device_us": 838
+      "device_us": 834
     },
     {
       "req_id": 9,
       "src": 0,
       "target": 6,
       "elevator_id": 2,
-      "device_us": 728
+      "device_us": 848
     },
     {
       "req_id": 10,
       "src": 0,
       "target": 14,
       "elevator_id": 0,
-      "device_us": 760
+      "device_us": 878
     },
     {
       "req_id": 11,
       "src": 14,
       "target": 3,
       "elevator_id": 1,
-      "device_us": 755
+      "device_us": 878
     },
     {
       "req_id": 12,
       "src": 0,
       "target": 7,
       "elevator_id": 2,
-      "device_us": 724
+      "device_us": 836
     },
     {
       "req_id": 13,
       "src": 0,
       "target": 4,
       "elevator_id": 2,
-      "device_us": 723
+      "device_us": 844
     },
     {
       "req_id": 14,
       "src": 14,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 772
+      "device_us": 893
     },
     {
       "req_id": 15,
       "src": 0,
       "target": 8,
       "elevator_id": 3,
-      "device_us": 748
+      "device_us": 860
     },
     {
       "req_id": 16,
       "src": 0,
       "target": 11,
       "elevator_id": 0,
-      "device_us": 752
+      "device_us": 862
     },
     {
       "req_id": 17,
       "src": 0,
       "target": 6,
       "elevator_id": 0,
-      "device_us": 741
+      "device_us": 846
     },
     {
       "req_id": 18,
       "src": 0,
       "target": 1,
       "elevator_id": 3,
-      "device_us": 765
+      "device_us": 887
     },
     {
       "req_id": 19,
       "src": 0,
       "target": 2,
       "elevator_id": 0,
-      "device_us": 760
+      "device_us": 876
     },
     {
       "req_id": 20,
       "src": 0,
       "target": 9,
       "elevator_id": 3,
-      "device_us": 759
+      "device_us": 873
     },
     {
       "req_id": 21,
       "src": 0,
       "target": 11,
       "elevator_id": 3,
-      "device_us": 766
+      "device_us": 886
     },
     {
       "req_id": 22,
       "src": 0,
       "target": 11,
       "elevator_id": 0,
-      "device_us": 738
+      "device_us": 852
     },
     {
       "req_id": 23,
       "src": 0,
       "target": 12,
       "elevator_id": 3,
-      "device_us": 726
+      "device_us": 841
     },
     {
       "req_id": 24,
       "src": 0,
       "target": 11,
       "elevator_id": 3,
-      "device_us": 745
+      "device_us": 862
     },
     {
       "req_id": 25,
       "src": 0,
       "target": 7,
       "elevator_id": 3,
-      "device_us": 736
+      "device_us": 861
     },
     {
       "req_id": 26,
       "src": 0,
       "target": 12,
       "elevator_id": 1,
-      "device_us": 737
+      "device_us": 864
     },
     {
       "req_id": 27,
       "src": 0,
       "target": 1,
       "elevator_id": 1,
-      "device_us": 780
+      "device_us": 901
     },
     {
       "req_id": 28,
       "src": 0,
       "target": 13,
       "elevator_id": 1,
-      "device_us": 761
+      "device_us": 881
     },
     {
       "req_id": 29,
       "src": 0,
       "target": 4,
       "elevator_id": 1,
-      "device_us": 755
+      "device_us": 873
     },
     {
       "req_id": 30,
       "src": 0,
       "target": 13,
       "elevator_id": 1,
-      "device_us": 765
+      "device_us": 881
     },
     {
       "req_id": 31,
       "src": 0,
       "target": 10,
       "elevator_id": 1,
-      "device_us": 759
+      "device_us": 872
     },
     {
       "req_id": 32,
       "src": 0,
       "target": 13,
       "elevator_id": 1,
-      "device_us": 775
+      "device_us": 911
     },
     {
       "req_id": 33,
       "src": 0,
       "target": 14,
       "elevator_id": 1,
-      "device_us": 759
+      "device_us": 884
     },
     {
       "req_id": 34,
       "src": 0,
       "target": 11,
       "elevator_id": 0,
-      "device_us": 758
+      "device_us": 888
     },
     {
       "req_id": 35,
       "src": 0,
       "target": 3,
       "elevator_id": 0,
-      "device_us": 758
+      "device_us": 877
     },
     {
       "req_id": 36,
       "src": 0,
       "target": 13,
       "elevator_id": 2,
-      "device_us": 766
+      "device_us": 891
     },
     {
       "req_id": 37,
       "src": 0,
       "target": 13,
       "elevator_id": 2,
-      "device_us": 768
+      "device_us": 884
     },
     {
       "req_id": 38,
       "src": 0,
       "target": 1,
       "elevator_id": 2,
-      "device_us": 792
+      "device_us": 921
     },
     {
       "req_id": 39,
       "src": 0,
       "target": 8,
       "elevator_id": 0,
-      "device_us": 755
+      "device_us": 887
     },
     {
       "req_id": 40,
       "src": 10,
       "target": 6,
       "elevator_id": 0,
-      "device_us": 776
+      "device_us": 906
     },
     {
       "req_id": 41,
       "src": 0,
       "target": 9,
       "elevator_id": 3,
-      "device_us": 794
+      "device_us": 919
     },
     {
       "req_id": 42,
       "src": 8,
       "target": 3,
       "elevator_id": 0,
-      "device_us": 768
+      "device_us": 889
     },
     {
       "req_id": 43,
       "src": 0,
       "target": 11,
       "elevator_id": 3,
-      "device_us": 741
+      "device_us": 858
     },
     {
       "req_id": 44,
       "src": 0,
       "target": 6,
       "elevator_id": 2,
-      "device_us": 745
+      "device_us": 853
     },
     {
       "req_id": 45,
       "src": 0,
       "target": 7,
       "elevator_id": 3,
-      "device_us": 739
+      "device_us": 861
     },
     {
       "req_id": 46,
       "src": 7,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 793
+      "device_us": 916
     },
     {
       "req_id": 47,
       "src": 10,
       "target": 7,
       "elevator_id": 1,
-      "device_us": 773
+      "device_us": 896
     },
     {
       "req_id": 48,
       "src": 5,
       "target": 13,
       "elevator_id": 2,
-      "device_us": 770
+      "device_us": 904
     },
     {
       "req_id": 49,
       "src": 12,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 790
+      "device_us": 920
     },
     {
       "req_id": 50,
       "src": 4,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 758
+      "device_us": 882
     },
     {
       "req_id": 51,
       "src": 0,
       "target": 11,
       "elevator_id": 3,
-      "device_us": 5140
+      "device_us": 887
     },
     {
       "req_id": 52,
       "src": 3,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 784
+      "device_us": 913
     },
     {
       "req_id": 53,
       "src": 7,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 779
+      "device_us": 914
     },
     {
       "req_id": 54,
       "src": 2,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 783
+      "device_us": 906
     },
     {
       "req_id": 55,
       "src": 0,
       "target": 7,
       "elevator_id": 1,
-      "device_us": 761
+      "device_us": 881
     },
     {
       "req_id": 56,
       "src": 0,
       "target": 13,
       "elevator_id": 0,
-      "device_us": 766
+      "device_us": 890
     },
     {
       "req_id": 57,
       "src": 12,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 776
+      "device_us": 901
     },
     {
       "req_id": 58,
       "src": 6,
       "target": 4,
       "elevator_id": 1,
-      "device_us": 761
+      "device_us": 880
     },
     {
       "req_id": 59,
       "src": 4,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 772
+      "device_us": 904
     },
     {
       "req_id": 60,
       "src": 2,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 768
+      "device_us": 893
     },
     {
       "req_id": 61,
       "src": 0,
       "target": 12,
       "elevator_id": 0,
-      "device_us": 756
+      "device_us": 879
     },
     {
       "req_id": 62,
       "src": 5,
       "target": 2,
       "elevator_id": 1,
-      "device_us": 770
+      "device_us": 883
     },
     {
       "req_id": 63,
       "src": 10,
       "target": 11,
       "elevator_id": 3,
-      "device_us": 778
+      "device_us": 913
     },
     {
       "req_id": 64,
       "src": 0,
       "target": 10,
       "elevator_id": 0,
-      "device_us": 762
+      "device_us": 874
     },
     {
       "req_id": 65,
       "src": 2,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 787
+      "device_us": 921
     },
     {
       "req_id": 66,
       "src": 13,
       "target": 10,
       "elevator_id": 2,
-      "device_us": 792
+      "device_us": 927
     },
     {
       "req_id": 67,
       "src": 0,
       "target": 7,
       "elevator_id": 1,
-      "device_us": 761
+      "device_us": 881
     },
     {
       "req_id": 68,
       "src": 0,
       "target": 7,
       "elevator_id": 1,
-      "device_us": 755
+      "device_us": 887
     },
     {
       "req_id": 69,
       "src": 0,
       "target": 6,
       "elevator_id": 0,
-      "device_us": 756
+      "device_us": 883
     },
     {
       "req_id": 70,
       "src": 12,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 788
+      "device_us": 911
     },
     {
       "req_id": 71,
       "src": 10,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 766
+      "device_us": 891
     },
     {
       "req_id": 72,
       "src": 12,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 787
+      "device_us": 907
     },
     {
       "req_id": 73,
       "src": 0,
       "target": 4,
       "elevator_id": 1,
-      "device_us": 748
+      "device_us": 874
     },
     {
       "req_id": 74,
       "src": 0,
       "target": 8,
       "elevator_id": 0,
-      "device_us": 774
+      "device_us": 898
     },
     {
       "req_id": 75,
       "src": 6,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 794
+      "device_us": 913
     },
     {
       "req_id": 76,
       "src": 12,
       "target": 5,
       "elevator_id": 3,
-      "device_us": 774
+      "device_us": 905
     },
     {
       "req_id": 77,
       "src": 4,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 772
+      "device_us": 903
     },
     {
       "req_id": 78,
       "src": 8,
       "target": 0,
       "elevator_id": 2,
-      "device_us": 771
+      "device_us": 899
     },
     {
       "req_id": 79,
       "src": 5,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 774
+      "device_us": 898
     },
     {
       "req_id": 80,
       "src": 0,
       "target": 9,
       "elevator_id": 3,
-      "device_us": 732
+      "device_us": 848
     },
     {
       "req_id": 81,
       "src": 0,
       "target": 12,
       "elevator_id": 2,
-      "device_us": 730
+      "device_us": 855
     },
     {
       "req_id": 82,
       "src": 0,
       "target": 4,
       "elevator_id": 1,
-      "device_us": 728
+      "device_us": 860
     },
     {
       "req_id": 83,
       "src": 12,
       "target": 3,
       "elevator_id": 3,
-      "device_us": 771
+      "device_us": 885
     },
     {
       "req_id": 84,
       "src": 2,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 744
+      "device_us": 860
     },
     {
       "req_id": 85,
       "src": 12,
       "target": 0,
       "elevator_id": 2,
-      "device_us": 781
+      "device_us": 907
     },
     {
       "req_id": 86,
       "src": 1,
       "target": 0,
       "elevator_id": 2,
-      "device_us": 766
+      "device_us": 893
     },
     {
       "req_id": 87,
       "src": 8,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 769
+      "device_us": 892
     },
     {
       "req_id": 88,
       "src": 3,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 781
+      "device_us": 897
     },
     {
       "req_id": 89,
       "src": 14,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 772
+      "device_us": 904
     },
     {
       "req_id": 90,
       "src": 11,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 779
+      "device_us": 903
     },
     {
       "req_id": 91,
       "src": 13,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 761
+      "device_us": 883
     },
     {
       "req_id": 92,
       "src": 13,
       "target": 0,
       "elevator_id": 2,
-      "device_us": 763
+      "device_us": 898
     },
     {
       "req_id": 93,
       "src": 10,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 764
+      "device_us": 889
     },
     {
       "req_id": 94,
       "src": 10,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 741
+      "device_us": 867
     },
     {
       "req_id": 95,
       "src": 4,
       "target": 11,
       "elevator_id": 1,
-      "device_us": 740
+      "device_us": 860
     },
     {
       "req_id": 96,
       "src": 12,
       "target": 0,
       "elevator_id": 0,
-      "device_us": 774
+      "device_us": 898
     },
     {
       "req_id": 97,
       "src": 4,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 746
+      "device_us": 874
     },
     {
       "req_id": 98,
       "src": 4,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 754
+      "device_us": 872
     },
     {
       "req_id": 99,
       "src": 11,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 767
+      "device_us": 890
     },
     {
       "req_id": 100,
       "src": 4,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 3708
+      "device_us": 867
     },
     {
       "req_id": 101,
       "src": 14,
       "target": 3,
       "elevator_id": 0,
-      "device_us": 755
+      "device_us": 887
     },
     {
       "req_id": 102,
       "src": 5,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 756
+      "device_us": 875
     },
     {
       "req_id": 103,
       "src": 5,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 754
+      "device_us": 874
     },
     {
       "req_id": 104,
       "src": 2,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 748
+      "device_us": 874
     },
     {
       "req_id": 105,
       "src": 1,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 782
+      "device_us": 911
     },
     {
       "req_id": 106,
       "src": 5,
       "target": 0,
       "elevator_id": 2,
-      "device_us": 784
+      "device_us": 909
     },
     {
       "req_id": 107,
       "src": 3,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 782
+      "device_us": 898
     },
     {
       "req_id": 108,
       "src": 10,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 772
+      "device_us": 895
     },
     {
       "req_id": 109,
       "src": 2,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 775
+      "device_us": 892
     },
     {
       "req_id": 110,
       "src": 3,
       "target": 0,
       "elevator_id": 1,
-      "device_us": 743
+      "device_us": 861
     },
     {
       "req_id": 111,
       "src": 5,
       "target": 0,
       "elevator_id": 3,
-      "device_us": 746
+      "device_us": 861
     }
   ]
 }
