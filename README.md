@@ -8,7 +8,9 @@ Ex3, Introduction to Software Engineering, Ariel University.
 - Einav Shlomov ([EinavSlomov](https://github.com/EinavSlomov), anav12sh@gmail.com)
 - Ohad Ben Nun ([ohad-BN](https://github.com/ohad-BN), ohadbennun25@gmail.com)
 
-![The simulator during a run](docs/figures/web_ui.png)
+[![Preview of the demo video](docs/media/demo_preview.gif)](docs/media/demo.mp4)
+
+**[▶ Watch the full demo (2.5 minutes, with narration and captions)](docs/media/demo.mp4)**: the interface, the five algorithms, the results and the ESP32 board.
 
 ## Run it
 
@@ -55,6 +57,7 @@ Our allocation algorithm was flashed to an ESP32-C6 and run there. In a recorded
 | [DIAGRAMS.md](docs/DIAGRAMS.md) | Class, sequence and state diagrams |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Optimization problem, high-level design, log and message formats |
 | [ESP32_HARDWARE.md](docs/ESP32_HARDWARE.md) | Flashing and connecting the ESP32, recorded run on the board |
+| [demo.mp4](docs/media/demo.mp4) | Narrated demo video |
 | [DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) | Five-minute live demo script |
 | [reports/results/](reports/results/README.md) | Raw result tables, charts and sample runs |
 
